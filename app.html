@@ -5204,9 +5204,14 @@
         return '<strong>' + list.length + ' scene' + (one ? '' : 's')
           + ' here ' + (one ? 'was' : 'were') + ' read from your script, not from the '
           + 'breakdown</strong>: ' + shown + '. ' + (one ? 'It is' : 'They are')
+          // "where your script names one" rather than a flat promise of a
+          // location: a heading that reads only "BACK TO SCENE:" names no
+          // place, and that scene's location is deliberately left blank
+          // rather than filled with the transition text. Claiming a location
+          // we do not have is the thing this note exists to avoid.
           + ' in the list with ' + (one ? 'its' : 'their') + ' number, page and '
-          + 'location, but no cast or elements came back for '
-          + (one ? 'it' : 'them') + '. Check '
+          + 'location where your script names one, but no cast or elements '
+          + 'came back for ' + (one ? 'it' : 'them') + '. Check '
           + (one ? 'it' : 'them') + ' against your pages before you schedule.';
       }
 
