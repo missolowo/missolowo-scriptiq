@@ -45,8 +45,20 @@ function block(needle) {
   return APP.slice(s, end);
 }
 
-const retIn = new Function(block('function slateReturnInHeading')
+function stmt(needle) {
+  const s = APP.indexOf(needle);
+  if (s < 0) { console.error('NOT FOUND: ' + needle); process.exit(1); }
+  return APP.slice(s, APP.indexOf(';', s) + 1);
+}
+
+// The phrase list lives in one place now, so both the reader and the
+// is-this-only-a-transition test move together. The sandbox needs it.
+const retIn = new Function(stmt('var SLATE_RETURN_RE')
+  + '\n' + block('function slateReturnInHeading')
   + '; return slateReturnInHeading;')();
+const place = new Function(stmt('var SLATE_BACK_TO_LINE')
+  + '\n' + block('function slateTransitionPlace')
+  + '; return slateTransitionPlace;')();
 const typeFrom = new Function(block('function slateSceneTypeFrom')
   + '; return slateSceneTypeFrom;')();
 
@@ -147,6 +159,97 @@ console.log('\nA recorded RETURN still closes the span');
   ok('  ...and a RETURN is never written out as a scene type',
      /slateAllTypes\[hi\] !== 'RETURN'/.test(APP),
      '"back to present" is where a flashback ends, not a kind of scene');
+}
+
+console.log('\n"BACK TO SCENE" — the other ten returns in the same script');
+{
+  // The first pass of this fix read four phrases and still missed ten
+  // returns in the very screenplay that prompted it, because that writer
+  // used a fifth. Each of these is a real heading from that run.
+  ok('BACK TO SCENE:', retIn('BACK TO SCENE:') === 'RETURN');
+  ok('  Back To Scene', retIn('Back To Scene') === 'RETURN');
+  ok('  INT. OKON HOUSE - DAY - BACK TO SCENE',
+     retIn('INT. OKON HOUSE - DAY - BACK TO SCENE') === 'RETURN');
+  ok('  and the original four still read',
+     ['BACK TO PRESENT', 'BACK TO THE PRESENT', 'back to normal',
+      'BACK TO ORIGINAL', 'Back To Previous']
+       .every(h => retIn(h) === 'RETURN'));
+}
+
+console.log('\nStill cannot invent a flashback');
+{
+  // The safety property, re-checked against the widened list: whatever is
+  // handed in, the only non-null answer is RETURN. A false positive can
+  // close a span a scene early. It can never open one.
+  const tried = ['INT. BACK TO BACK BAR - NIGHT', 'EXT. BACKYARD - LAGOS - NIGHT',
+                 'INT. SCENE DOCK - DAY', 'EXT. BACK GATE - SCENE OF THE CRIME - DAY',
+                 'INT. ROOM - DAY - FLASHBACK', 'BACK TO SCENE:', '', null,
+                 'EXT. GOING BACK TO SCHOOL - MORNING'];
+  ok('every non-null answer is RETURN',
+     tried.every(h => { const r = retIn(h); return r === null || r === 'RETURN'; }));
+  ok('  a flashback marker is not a return',
+     retIn('INT. ROOM - DAY - FLASHBACK') === null);
+  ok('  "back to school" is not a return',
+     retIn('EXT. GOING BACK TO SCHOOL - MORNING') === null,
+     'the phrase list has to stay closed or this starts matching prose');
+}
+
+console.log('\nA transition line is not a place — the locations that run shipped');
+{
+  // Every string here is a location this parser actually produced on
+  // 14 December, read back out of the stored breakdown. Ten scenes came
+  // back located at "Back To Scene:", and the packer groups by location, so
+  // ten scenes from across the film would have gathered into one shoot day
+  // at a place that does not exist.
+  ok('"Back To Scene:" names nowhere', place('Back To Scene:') === '');
+  ok('  "Back To Present" names nowhere', place('Back To Present') === '');
+  ok('  "Back To The Present" too', place('Back To The Present') === '');
+
+  // ...and the two that DO name somewhere. Throwing the word Desert away
+  // would have cost the 1st AD a real location on both.
+  ok('"Back To Desert." returns to the Desert',
+     place('Back To Desert.') === 'Desert');
+  ok('  "Back To Desert Scene:" does too',
+     place('Back To Desert Scene:') === 'Desert',
+     'this one is why a closed phrase list could never have been enough');
+
+  ok('an ordinary location is not a transition at all',
+     place('Okon House') === null && place('Desert') === null);
+  ok('  and INT./EXT. in front settles it',
+     place('INT. BACK TO BACK BAR - NIGHT') === null
+     && place('EXT. BACK GATE - DAY') === null,
+     'the anchor is the whole guard here — without it a real bar becomes a return');
+  ok('  a slug line with the return at the end keeps its room',
+     place('INT. MYSTICAL TENT BAR - EVENING - BACK TO PRESENT') === null,
+     'slateReturnInHeading reads that one; this must not touch the location');
+  ok('  nothing at all is not a transition',
+     place('') === null && place(null) === null);
+
+  ok('the page rebuild asks before it stores a location',
+     /var slateReturnTo = parsed\.int_ext \? null : slateTransitionPlace\(parsed\.location\)/
+       .test(APP.replace(/\s*\n\s*/g, ' ')));
+  ok('  ...and puts the recovered place in location, never in set',
+     /location:\s*slateReturnTo === null \? parsed\.location : slateReturnTo/.test(APP)
+     && /set:\s*slateReturnTo === null \? \(parsed\.set \|\| ''\) : ''/.test(APP),
+     'a set nobody lights is the same fault wearing a different field name');
+  ok('  ...and the scene itself is still built',
+     !/slateReturnTo !== null\)\s*return null/.test(APP.replace(/\s*\n\s*/g, ' ')),
+     'the writer numbered it; a scene that vanishes breaks conservation');
+}
+
+console.log('\nThe whole-line reader closes a span too');
+{
+  ok('it is wired into the heading scan',
+     /\|\| \(slateTransitionPlace\(raw\[i\]\) === null \? null : 'RETURN'\)/
+       .test(APP.replace(/\s*\n\s*/g, ' ')),
+     'scene 67 of that script is a 22-scene false flashback without this');
+  ok('  ...after both of the plainer readings',
+     APP.indexOf('slateReturnInHeading(raw[i])')
+       < APP.indexOf("slateTransitionPlace(raw[i]) === null"),
+     'a bracket, then a phrase, then a bare line — in that order');
+  ok('  ...and it can still only ever say RETURN',
+     !/slateTransitionPlace\(raw\[i\]\)[^;]*'FLASHBACK'/.test(APP),
+     'the asymmetry is the whole licence for reading unbracketed text');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed\n');

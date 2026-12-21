@@ -276,6 +276,9 @@ console.log('\nAnd the copy that actually reaches the report');
     '\n' + block('function slateSceneTypeFrom') +
     // slateSceneMarksIn reads a return out of the bare heading now, so the
     // sandbox needs the helper that does it or the paste throws.
+    '\n' + stmt('var SLATE_RETURN_RE') +
+    '\n' + stmt('var SLATE_BACK_TO_LINE') +
+    '\n' + block('function slateTransitionPlace') +
     '\n' + block('function slateReturnInHeading') +
     '\n' + block('function slateRowsIn') +
     '\n' + block('function slateEighthsFromRows') +

@@ -1897,10 +1897,62 @@
       // location.
       //
       // The phrase is specific enough not to catch a place: "back to" has
-      // to be followed by original, previous, present or normal.
+      // to be followed by original, previous, present, normal or scene.
+      //
+      // "scene" is in that list because of the same 14 December script. Ten
+      // of its returns are written as a standalone heading reading "BACK TO
+      // SCENE:" — a form the first version of this missed, which is how the
+      // count of unrecognised returns in that one screenplay went from nine
+      // to nineteen.
+      // No \b on the tail. This parse runs the scene number straight onto the
+      // heading — "BACK TO PRESENT27" — and a word boundary never falls
+      // between T and 2, so requiring one here threw away the real returns
+      // this whole function exists to catch.
+      var SLATE_RETURN_RE =
+        /back\s+to\s+(the\s+)?(original|previous|present|normal|scene)/i;
+
       function slateReturnInHeading(line) {
-        return /back\s+to\s+(the\s+)?(original|previous|present|normal)/i
-          .test(String(line || '')) ? 'RETURN' : null;
+        return SLATE_RETURN_RE.test(String(line || '')) ? 'RETURN' : null;
+      }
+
+      // ── A transition line is not a place, though it often names one ──
+      //
+      // Handed a heading that reads only "BACK TO SCENE:", slateParseHeading
+      // does the only thing it can and reads the whole line as a location.
+      // Ten scenes in that breakdown came back located at "Back To Scene:" —
+      // and the packer groups scenes by location, so ten scenes from across
+      // the film would have gathered into one shoot day at a place that does
+      // not exist.
+      //
+      // The same script also writes "BACK TO DESERT." and "BACK TO DESERT
+      // SCENE:". Those are returns too, and unlike the others they say where
+      // to. Dropping the word Desert would cost the 1st AD a real location,
+      // so it is kept and the transition wording around it is what goes.
+      //
+      // The test is the WHOLE line, not a phrase inside it: nothing but
+      // "back to <something>", with no INT or EXT in front. That anchor is
+      // what keeps "INT. BACK TO BACK BAR - NIGHT" a bar.
+      //
+      // Returns null for an ordinary heading. Otherwise the place returned
+      // to — which is '' when the line names none.
+      // No semicolon in the trailing class, on purpose: the probes lift this
+      // declaration by slicing to the first ';' in the file, and one inside
+      // the pattern truncates it mid-regex. No scene heading ends in one.
+      var SLATE_BACK_TO_LINE = /^[\s\-–—]*back\s+to\s+([\s\S]*?)[\s:.,\-–—]*$/i;
+
+      function slateTransitionPlace(text) {
+        var t = String(text || '').trim();
+        if (!t || /^(int|ext|i\/e|int\.?\/ext)\b/i.test(t)) return null;
+        var m = t.match(SLATE_BACK_TO_LINE);
+        if (!m) return null;
+        var rest = String(m[1] || '')
+          .replace(/^the\s+/i, '')
+          .replace(/\bscenes?\b/ig, '')
+          .replace(/\s{2,}/g, ' ')
+          .replace(/^[\s:;.,\-–—]+|[\s:;.,\-–—]+$/g, '');
+        // "back to present", "back to the original", "back to normal" — the
+        // closed phrase list. These name a moment in the story, not a place.
+        return /^(original|previous|present|normal)$/i.test(rest) ? '' : rest;
       }
 
       // One scan, two answers. slateSceneNumbersIn keeps returning plain
@@ -2482,9 +2534,16 @@
             // it meant it. Failing that, a return written plainly into the
             // heading — see slateReturnInHeading for why only a return is
             // read this way.
+            // Three readings, in order of how plainly the writer said it: a
+            // bracketed annotation, one of the closed return phrases inside
+            // the heading, then a whole line that is nothing but "back to
+            // <somewhere>". The last is what catches "BACK TO DESERT SCENE:",
+            // which no phrase list would ever hold.
             out.push({ number: wn ? slateCleanSceneNumber(wn[1] || wn[2]) : null,
                        type: (hp ? slateSceneTypeFrom(hp[1]) : null)
-                             || slateReturnInHeading(raw[i]), at: i,
+                             || slateReturnInHeading(raw[i])
+                             || (slateTransitionPlace(raw[i]) === null
+                                   ? null : 'RETURN'), at: i,
                        head: slateHeadTextAt(raw, i, i) });
           }
         }
@@ -4160,14 +4219,23 @@
             var headTxt = String(slateAllHeads[hi] || '');
             if (!headTxt || SLATE_CONTD_RE.test(headTxt)) return null;
             var parsed = slateParseHeading(headTxt);
+            // A heading that is nothing but a transition names no place of
+            // its own, or names only the one being returned to. The scene
+            // itself stays — the writer numbered it, and a scene that
+            // disappears is far worse than one whose location the script did
+            // not restate — but it is not given a location it never had.
+            // Blank reads as unstated, which is true. "Back To Scene:" reads
+            // as somewhere to send a unit.
+            var slateReturnTo = parsed.int_ext ? null
+              : slateTransitionPlace(parsed.location);
             var out = {
               scene_number: slateAllNums[hi] || null,
               int_ext: parsed.int_ext,
               // The place travelled to, and the room lit — kept apart, as
               // on every other scene. Putting the location in both made a
               // restored scene group under a set nobody lights.
-              location: parsed.location,
-              set: parsed.set || '',
+              location: slateReturnTo === null ? parsed.location : slateReturnTo,
+              set: slateReturnTo === null ? (parsed.set || '') : '',
               time_of_day: parsed.time_of_day,
               description: '',
               cast: [], props: [], costume: [], equipment: [], stunts: [],
