@@ -274,6 +274,9 @@ console.log('\nAnd the copy that actually reaches the report');
   const marks = new Function('console',
     HEAD + '\n' + block('function slateCleanSceneNumber') +
     '\n' + block('function slateSceneTypeFrom') +
+    // slateSceneMarksIn reads a return out of the bare heading now, so the
+    // sandbox needs the helper that does it or the paste throws.
+    '\n' + block('function slateReturnInHeading') +
     '\n' + block('function slateRowsIn') +
     '\n' + block('function slateEighthsFromRows') +
     '\n' + stmt('var SLATE_ROWS_PER_PAGE') +

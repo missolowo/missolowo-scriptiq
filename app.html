@@ -1872,6 +1872,37 @@
         return null;
       }
 
+      // ── A return written into the HEADING ITSELF, unbracketed ──
+      //
+      // slateSceneTypeFrom is only ever handed a parenthetical. A real
+      // 91-scene script run on 14 December marked every one of its returns
+      // as the last part of the slug line instead:
+      //
+      //     INT. MYSTICAL TENT BAR - EVENING - BACK TO PRESENT
+      //     EXT. ABUJA - DAY - FLASHBACK
+      //
+      // Nothing read that. The flashback opened at scene 4, no return was
+      // ever recognised, and the span ran to the end of the film: 88 of 91
+      // scenes marked as another time, in a breakdown a paying user
+      // received. An AD reading it is told the whole picture needs period
+      // costume, hair and makeup.
+      //
+      // This reads the bare heading, and is deliberately allowed to return
+      // ONE value. A RETURN only ever CLOSES a span — it cannot open one.
+      // So the worst this can do is end a flashback a scene early; it can
+      // never spread one. That asymmetry is the whole reason it is safe to
+      // read unbracketed text here, while SLATE_SCENE_MARKER stays a closed
+      // vocabulary on the number line, where a loose match would swallow
+      // the Nollywood layout "SCENE 5  BUS-STOP  EXT/DAY" and lose the
+      // location.
+      //
+      // The phrase is specific enough not to catch a place: "back to" has
+      // to be followed by original, previous, present or normal.
+      function slateReturnInHeading(line) {
+        return /back\s+to\s+(the\s+)?(original|previous|present|normal)/i
+          .test(String(line || '')) ? 'RETURN' : null;
+      }
+
       // One scan, two answers. slateSceneNumbersIn keeps returning plain
       // numbers because the merge and the splitter both count on that; this
       // returns the same list with the annotation alongside each one.
@@ -2447,8 +2478,13 @@
             // where the number is all there is. This is the copy that
             // reaches the report: slateRecordNumbers reads it into
             // window.slateChunkNumbers, which is what labelFor prints.
+            // The bracketed annotation first, because a writer who brackets
+            // it meant it. Failing that, a return written plainly into the
+            // heading — see slateReturnInHeading for why only a return is
+            // read this way.
             out.push({ number: wn ? slateCleanSceneNumber(wn[1] || wn[2]) : null,
-                       type: hp ? slateSceneTypeFrom(hp[1]) : null, at: i,
+                       type: (hp ? slateSceneTypeFrom(hp[1]) : null)
+                             || slateReturnInHeading(raw[i]), at: i,
                        head: slateHeadTextAt(raw, i, i) });
           }
         }

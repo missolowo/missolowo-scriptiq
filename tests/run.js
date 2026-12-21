@@ -43,6 +43,7 @@ const PROBES = [
   'language-probe',    // one name per language, wherever it is written
   'charge-probe',      // the credit is claimed before it is taken
   'charge-behaviour',  // ...and the save actually run: who is charged, and when
+  'flashback-probe',   // a flashback ends where the script says it ends
   'subscribe-probe',   // the signup-to-MailerLite hook, and its isolation
   'scope-probe',       // a function exists only where it is declared, not where a probe pastes it
   'model-probe',       // which model reads the script is one setting, and every call obeys it

@@ -74,6 +74,9 @@ const HEAD = [
   stmt('var SLATE_ROWS_PER_PAGE'),
   stmt('var SLATE_CHARS_PER_ROW'),
   block('function slateSceneTypeFrom'),
+  // Pasted alongside because slateSceneMarksIn calls it for an unbracketed
+  // "BACK TO PRESENT" written into the heading itself.
+  block('function slateReturnInHeading'),
   block('function slateRowsIn'),
   block('function slateEighthsFromRows'),
   block('function slateSceneMarksIn'),
