@@ -42,6 +42,7 @@
 // is incomplete, and that is what shipped. No credit is charged here, and
 // a failure costs the filmmaker nothing.
 // ============================================
+const { createClient } = require('@supabase/supabase-js');
 const { slateAuthenticate, isAdmin } = require('./lib/slate-core');
 const fetch = (() => {
   try { return require('node-fetch'); }
@@ -51,6 +52,7 @@ const { checkRateLimit, getClientIP, rateLimitResponse } = require('./rate-limit
 
 const { slateChatBody } = require('./lib/slate-model');
 const OPENAI_API_KEY  = process.env.OPENAI_API_KEY;
+const SUPABASE_URL    = 'https://ilkwsanblbsabtgipbom.supabase.co';
 const SUPABASE_SECRET = process.env.SUPABASE_SECRET_KEY;
 
 // A script that marks its own story days does not need us guessing at
@@ -99,7 +101,26 @@ exports.handler = async function (event, context) {
   };
 
   try {
-    const auth = await slateAuthenticate(event);
+    // ── Why this function returned 401 on every run for four weeks ──
+    //
+    // slateAuthenticate(event, supabase) takes the client as its second
+    // argument and calls supabase.auth.getUser(token) to verify the token's
+    // signature. This function was the only one of the nine that called it
+    // with one argument. So `supabase` was undefined, the property access
+    // threw a TypeError, the catch inside slateAuthenticate turned that into
+    // "Could not verify your session", and the caller recorded http_401.
+    //
+    // 31 runs between 24 November and 20 December. Every single one. The
+    // feature had never worked in production, and because a failure here is
+    // free and silent by design, nobody saw a thing: a breakdown with no
+    // continuity looked exactly like a script with no story days.
+    //
+    // The caller was blamed and fixed first — it was using a bare fetch, so
+    // it genuinely was sending no token — and that was a real bug, but not
+    // this one. The 401 did not move, because it was never about the token.
+    const supabase = createClient(SUPABASE_URL, SUPABASE_SECRET);
+
+    const auth = await slateAuthenticate(event, supabase);
     if (!auth.ok) {
       return { statusCode: auth.status || 401, headers,
                body: JSON.stringify({ error: auth.error || 'Not signed in' }) };

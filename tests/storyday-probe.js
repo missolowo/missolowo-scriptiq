@@ -226,5 +226,55 @@ console.log('\nWhat is displayed is escaped');
      /slateEscapeHtml\(sdText\)/.test(APP));
 }
 
+console.log('\nEvery function that authenticates hands over a client');
+{
+  // ── The 401 that lasted four weeks ──
+  //
+  // slateAuthenticate(event, supabase) verifies the token's signature with
+  // supabase.auth.getUser(token). storyday.js was the only one of the nine
+  // functions that called it with a single argument, so `supabase` was
+  // undefined, the property access threw, slateAuthenticate's own catch
+  // turned that into "Could not verify your session", and the caller wrote
+  // http_401. Thirty-one runs, 24 November to 20 December, every one.
+  //
+  // It survived that long because a failure here is deliberately free and
+  // silent: a breakdown with no continuity looks exactly like a script that
+  // marks no story days. Nothing on screen was wrong. The feature was
+  // simply never once performed.
+  //
+  // This is asserted across EVERY function rather than for storyday alone,
+  // because the fault was not a typo in one file — it was a two-argument
+  // function that reads as though one argument is enough.
+  const fnDir = __p.join(ROOT, 'netlify', 'functions');
+  const fns = fs.readdirSync(fnDir).filter(f => f.endsWith('.js'));
+  const offenders = [];
+  const clientless = [];
+
+  fns.forEach(function (f) {
+    const src = fs.readFileSync(__p.join(fnDir, f), 'utf8');
+    const calls = src.match(/slateAuthenticate\([^)]*\)/g) || [];
+    calls.forEach(function (c) {
+      // The declaration in slate-core itself is the one legitimate
+      // single-name occurrence; it is not in this directory's top level.
+      if (!/slateAuthenticate\(\s*event\s*,\s*supabase\s*\)/.test(c)) {
+        offenders.push(f + ': ' + c);
+      }
+    });
+    if (calls.length && !/createClient\s*\(\s*SUPABASE_URL/.test(src)) {
+      clientless.push(f);
+    }
+  });
+
+  ok('no function calls slateAuthenticate with one argument',
+     offenders.length === 0,
+     offenders.join(' | ') + ' — undefined client means a 401 on every run');
+  ok('  ...and each of them actually builds the client it passes',
+     clientless.length === 0,
+     clientless.join(', ') + ' — passing a name that was never assigned is the same bug');
+  ok('  ...and storyday.js is among the functions checked',
+     fns.indexOf('storyday.js') >= 0,
+     'the check is worthless if it silently stops covering the file it was written for');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
 process.exit(fail ? 1 : 0);

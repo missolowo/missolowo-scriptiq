@@ -30,6 +30,7 @@ const PROBES = [
   'callsheet-guard-probe', // what stops a bad call sheet leaving Slate
   'continuity-probe',  // which scenes have to match each other
   'storyday-pass-probe', // the one place we infer, and how it is contained
+  'storyday-auth',     // ...and that the pass gets through its own front door
   'dayorder-probe',    // the order a day is shot in: light forward, one trip per location
   'calltime-probe',    // nobody is called after the scene they open the day with
   'packer-probe',      // how a shoot day is built: pages, light, conservation
