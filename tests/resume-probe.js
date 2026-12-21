@@ -257,18 +257,28 @@ ok('a partial failure KEEPS the resume point',
 ok('a finished breakdown clears it',
    /if \(!partialFailure\)[\s\S]{0,400}?slateClearResume\(\)/.test(runSrc));
 
-// The money. The credit is charged on the last section and recorded against
-// the production id, which is why resuming with the SAME id cannot charge
-// twice — and why a run that failed before the last section was never
+// The money. The credit is charged when the breakdown is SAVED, and
+// recorded against the production id — which is why resuming with the SAME
+// id cannot charge twice, and why a run that never reached a save was never
 // charged at all.
-const BD = fs.readFileSync(__p.join(ROOT, 'netlify', 'functions', 'breakdown.js'), 'utf8');
+//
+// Until 21 December 2026 this charge lived on the last section in
+// breakdown.js, and these three assertions pointed there. It moved because
+// generating a breakdown and storing one are different events, with the
+// filmmaker's phone in between: thirteen of sixty-one paid runs had stored
+// nothing. The reasoning the resume offer depends on did not change at all.
+// Only the file did.
+const SAVE = fs.readFileSync(__p.join(ROOT, 'netlify', 'functions', 'save.js'), 'utf8');
+const BD   = fs.readFileSync(__p.join(ROOT, 'netlify', 'functions', 'breakdown.js'), 'utf8');
 console.log('\nThe credit, which is the part that cannot go wrong');
-ok('still charged on the last section only',
-   /if \(isLastChunk && user && !isAdmin\)/.test(BD));
+ok('charged on the SAVE, not on a section',
+   /slateChargeCredit\(/.test(SAVE)
+   && !/slateChargeCredit\(/.test(BD.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n')),
+   'a section that completes but never reaches a save must cost nothing');
 ok('still guarded by charged_at against a second charge',
-   /charged_at/.test(BD) && /alreadyCharged = true/.test(BD));
+   /charged_at/.test(SAVE) && /\.is\('charged_at', null\)/.test(SAVE));
 ok('the guard looks the charge up BY PRODUCTION ID',
-   /\.eq\('production_id', production_id\)/.test(BD),
+   /\.eq\('production_id', production_id\)/.test(SAVE),
    'this is what the reused id relies on');
 
 // What the filmmaker is actually offered.

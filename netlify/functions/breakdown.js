@@ -25,7 +25,10 @@ const OPENAI_API_KEY  = process.env.OPENAI_API_KEY;
 // here, while lib/slate-core.js exists BECAUSE that list had been written
 // out four times — its header says so. An admin list that drifts charges
 // someone who should not be charged, or spares someone who should.
-const { ADMIN_EMAILS, slateChargeCredit, slateAuthenticate, slateCanonLanguage } = require('./lib/slate-core');
+// slateChargeCredit is deliberately NOT imported here any more. The charge
+// moved to save.js on 21 December 2026 and this function no longer takes a
+// credit; importing the helper would invite someone to put one back.
+const { ADMIN_EMAILS, slateAuthenticate, slateCanonLanguage } = require('./lib/slate-core');
 
 // ── Inline rate limiter ──
 async function checkRateLimit(supabase, ip, functionName, maxRequests, userId = null) {
@@ -496,100 +499,39 @@ RULES:
     const breakdown = JSON.parse(text.trim());
 
     // ════════════════════════════════════════════════
-    // CREDIT CHARGE — only on LAST chunk, only after this
-    // chunk's AI succeeded, idempotent per production_id
+    // NO CHARGE HERE — the charge happens on STORAGE
     // ════════════════════════════════════════════════
-    if (isLastChunk && user && !isAdmin) {
-      // ── Claim the charge BEFORE taking the credit ──
-      //
-      // This order is the fix for the worst bug this product has had. It
-      // used to charge the credit first and write charged_at second, two
-      // separate writes with no transaction around them. A run cut off
-      // between the two — which is precisely what the gateway timeout did —
-      // took the credit and left no record of having taken it. And because
-      // charged_at is also the idempotency key, the next attempt saw no
-      // record and charged again.
-      //
-      // By 17 November that had cost ten filmmakers twelve credits for
-      // breakdowns they never received. One paid three credits for one
-      // delivered breakdown. Four were left at zero, facing a payment page
-      // for a product that had just failed them.
-      //
-      // Claiming first inverts which way an interruption falls. The claim
-      // is a conditional update — charged_at is set only where it is still
-      // null — so it is atomic, and two concurrent runs cannot both win it.
-      // If the function then dies before the credit is taken, the filmmaker
-      // has a breakdown nobody charged for. That is the right direction to
-      // be wrong: the cost of the mistake lands on us rather than on them.
-      let claimed = false;
-      let alreadyCharged = false;
-
-      if (production_id) {
-        try {
-          const { data: won } = await supabase
-            .from('productions')
-            .update({ charged_at: new Date().toISOString(),
-                      updated_at: new Date().toISOString() })
-            .eq('production_id', production_id)
-            .is('charged_at', null)
-            .select('production_id');
-          claimed = !!(won && won.length);
-          alreadyCharged = !claimed;
-        } catch (e) {
-          // The claim could not be made, so the credit must not be taken:
-          // an unclaimed charge is the bug this block exists to prevent.
-          console.error('[Slate] Could not claim the charge for production '
-            + production_id + ' — delivering without charging: ' + e.message);
-          claimed = false;
-          alreadyCharged = true;
-        }
-      } else {
-        // No production id to claim against, so there is nothing to make
-        // the charge idempotent. Charge anyway — a filmmaker who gets a
-        // breakdown should be charged for it — but this path cannot
-        // protect against a double charge on retry, which is why every
-        // caller sends a production_id.
-        claimed = true;
-      }
-
-      if (claimed) {
-        // The balance read at the top of this request is minutes old by now
-        // and must not be written back — see slateAdjustCredits. This reads
-        // it again and only writes if nothing changed in between, so a
-        // filmmaker who bought credits while this ran keeps them.
-        const charge = await slateChargeCredit(supabase, user.id);
-
-        if (charge.ok) {
-          breakdown.credits_remaining = charge.balance;
-        } else {
-          // The claim is deliberately NOT released here. Releasing it would
-          // let a retry charge for the same breakdown, which is the fault
-          // we are fixing; leaving it means this breakdown goes uncharged.
-          // Of the two, an uncharged breakdown is the one that does not
-          // take something from a filmmaker who received nothing.
-          //
-          // The documents are already generated and about to be returned.
-          // Refusing them now, after the wait and the API spend, would be
-          // the worse outcome by far — so the job is delivered.
-          //
-          // "insufficient" is the real case: two tabs, one credit. Both
-          // passed the fast guard before the AI ran, the first charge took
-          // the balance to zero, and this one found nothing left. The old
-          // code floored silently at zero and served both the same way;
-          // the difference is that this is now visible in the logs.
-          console.error('[Slate] Credit not charged (' + charge.reason
-            + ') for production ' + production_id + ' — documents delivered anyway');
-          breakdown.credits_remaining = (typeof charge.balance === 'number')
-            ? charge.balance : user.credits_remaining;
-        }
-      } else {
-        // Already charged on a previous attempt — do NOT charge again
-        breakdown.credits_remaining = user.credits_remaining;
-        breakdown.already_charged = true;
-      }
-      breakdown.user_role = user.role;
-    } else if (user) {
-      // Non-charging chunk — report current balance for display only
+    //
+    // This function used to take the credit on the last chunk, the moment
+    // the final AI call returned. It never wrote a breakdown, though. It
+    // RETURNS one, and the browser calls save.js to store it. Everything
+    // between those two points belonged to the filmmaker's phone, and
+    // when a response died there the credit was gone and no document
+    // existed anywhere.
+    //
+    // Measured on 21 December 2026: thirteen of sixty-one paid runs had
+    // stored no breakdown, across seven filmmakers, six of those in
+    // December alone — better than one paid run in four that month. Two
+    // of the seven were production managers who paid three times each and
+    // received nothing either time.
+    //
+    // So the charge moved to netlify/functions/save.js, to the line after
+    // the breakdowns row is written and the document demonstrably exists.
+    // The claim-before-charge order moved with it, unchanged: the same
+    // conditional update on charged_at, the same idempotency per
+    // production id. Nothing about that reasoning was wrong. It was
+    // attached to the wrong moment.
+    //
+    // WHAT STAYS HERE is the fast guard further up: a filmmaker with no
+    // credits is turned away before a single AI call is paid for. Only
+    // the taking of the credit moved, not the gate.
+    //
+    // The balance below is for DISPLAY ONLY, and on the last chunk it is
+    // deliberately one ahead of where the filmmaker will land, because
+    // save.js has not charged yet. The Workspace takes its final number
+    // from the save response. Do not reinstate a charge here to make the
+    // two agree — the disagreement is the fix working.
+    if (user) {
       breakdown.credits_remaining = user.credits_remaining;
       breakdown.user_role = user.role;
     }

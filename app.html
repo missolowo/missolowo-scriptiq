@@ -4787,6 +4787,11 @@
         if (lab) lab.textContent = label || '';
       }
 
+      // Optimistic only. The credit is taken when the breakdown is SAVED,
+      // not when the run finishes, so this moves the number while the save
+      // is in flight and slateApplyCreditBalance below corrects it to the
+      // server's figure. If the save never succeeds, no credit was taken and
+      // the balance restored on the next page load is the true one.
       function updateCreditsAfterRun(user, isAdmin) {
         if (isAdmin) return;
         try {
@@ -4795,6 +4800,25 @@
           ['sidebarCredits', 'creditsNum', 'navCreditsCount'].forEach(function(id) {
             var el = document.getElementById(id);
             if (el) el.textContent = user.credits_remaining;
+          });
+        } catch (e) {}
+      }
+
+      // The balance the SERVER reports after charging, which is the only one
+      // that is true. Written to the same three places the optimistic
+      // decrement touches, so the two cannot disagree on screen.
+      function slateApplyCreditBalance(n) {
+        if (typeof n !== 'number') return;
+        try {
+          var raw = localStorage.getItem('scriptiq_user');
+          var u = raw ? JSON.parse(raw) : null;
+          if (u) {
+            u.credits_remaining = n;
+            localStorage.setItem('scriptiq_user', JSON.stringify(u));
+          }
+          ['sidebarCredits', 'creditsNum', 'navCreditsCount'].forEach(function(id) {
+            var el = document.getElementById(id);
+            if (el) el.textContent = n;
           });
         } catch (e) {}
       }
@@ -5369,19 +5393,24 @@
       }
 
       // ── SAVING WORK, PROPERLY ──
-      // The server charges the credit the moment the last section finishes.
-      // The breakdown itself is only stored when the BROWSER sends the
-      // assembled version here. Those are two separate events, and until now
-      // the browser tried once and gave up quietly.
+      // This is where the credit is taken, because this is where the
+      // breakdown is STORED.
       //
-      // On a phone on a Nigerian mobile network, posting a large breakdown
-      // often does not succeed first time. Six filmmakers were charged a
-      // credit and their work was never stored — they saw it on screen, then
-      // found nothing under Productions when they came back.
+      // It did not use to be. The server charged on the last section and the
+      // browser stored the assembled breakdown afterwards — two separate
+      // events with the filmmaker's phone in between. The retry below was
+      // built to cover that gap and could not: three attempts cannot save a
+      // response that never arrived, or a tab that was closed.
       //
-      // Now: three attempts, and if it still fails the filmmaker is TOLD,
-      // with a button to try again. Their work is on screen and in local
-      // storage either way, so a retry costs them nothing and no credit.
+      // By 21 December thirteen of sixty-one paid runs had stored nothing,
+      // across seven filmmakers, six of them in December alone. So the
+      // charge moved to the save, where the document demonstrably exists.
+      //
+      // The retry stays, because it is still the right behaviour: three
+      // attempts, and if it still fails the filmmaker is TOLD, with a button
+      // to try again. Their work is on screen and in local storage either
+      // way. The difference is that a failed save now costs them no credit
+      // at all, so the retry really is free.
       async function slateSave(kind, body, opts) {
         opts = opts || {};
         var lastError = null;
@@ -5394,6 +5423,13 @@
             });
             var json = await res.json();
             if (json && json.saved) {
+              // The authoritative balance comes from here now, because the
+              // save is what charges. updateCreditsAfterRun has already
+              // decremented optimistically so the number moves while this is
+              // in flight; this corrects it to what the server actually did.
+              if (kind === 'breakdown' && typeof json.credits_remaining === 'number') {
+                slateApplyCreditBalance(json.credits_remaining);
+              }
               slateClearSaveWarning(kind);
               return { saved: true };
             }
