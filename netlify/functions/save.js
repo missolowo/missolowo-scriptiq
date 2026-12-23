@@ -14,7 +14,8 @@
 // the production must exist and belong to the caller.
 // ============================================
 const { createClient } = require('@supabase/supabase-js');
-const { slateAuthenticate, slateCanonLanguage } = require('./lib/slate-core');
+const { slateAuthenticate, slateCanonLanguage, isAdmin, slateChargeCredit }
+  = require('./lib/slate-core');
 
 const SUPABASE_URL    = 'https://ilkwsanblbsabtgipbom.supabase.co';
 const SUPABASE_SECRET = process.env.SUPABASE_SECRET_KEY;
@@ -93,6 +94,7 @@ exports.handler = async function (event) {
 
     const now = new Date().toISOString();
     let result;
+    let creditsAfter = null;
 
     // ── BREAKDOWN — the assembled one, replacing the partial chunk save ──
     if (kind === 'breakdown') {
@@ -118,6 +120,89 @@ exports.handler = async function (event) {
       }, { onConflict: 'production_id' });
 
       if (!result.error) {
+        // ════════════════════════════════════════════════════════════
+        // CREDIT CHARGE — here, because here is where the breakdown
+        // demonstrably EXISTS
+        // ════════════════════════════════════════════════════════════
+        //
+        // This charge used to live in breakdown.js, on the last chunk,
+        // the moment the final AI call returned. That looked right and
+        // was not, because breakdown.js never writes a breakdown. It
+        // returns one. The browser assembles the chunks and calls THIS
+        // function to store it.
+        //
+        // So between the charge and the storage sat a gap that nobody
+        // owned but the filmmaker's phone: a lost response, a closed
+        // tab, a sleeping handset, a save that never fired. The credit
+        // was gone and nothing existed.
+        //
+        // Measured on 21 December 2026: thirteen of sixty-one paid runs
+        // had stored no breakdown, across seven filmmakers — six of
+        // those thirteen in December alone, better than one paid run in
+        // four. Two of the seven were production managers who signed up,
+        // paid three times each and received nothing either time. One
+        // was left at zero credits eleven days later, having never held
+        // a single document.
+        //
+        // Charging here cannot fix a lost response — the filmmaker still
+        // has to retry — but it makes the retry free, because nothing
+        // was taken the first time.
+        //
+        // The claim-before-charge order from the old site is kept
+        // exactly: charged_at is set by a CONDITIONAL update that only
+        // matches a row where it is still null, so it is atomic and two
+        // concurrent saves cannot both win it. If this function then
+        // dies before the credit is taken, the filmmaker has a stored
+        // breakdown nobody charged for. That is still the right
+        // direction to be wrong.
+        if (!isAdmin(auth.email)) {
+          let claimed = false;
+          try {
+            const { data: won } = await supabase
+              .from('productions')
+              .update({ charged_at: now, updated_at: now })
+              .eq('production_id', production_id)
+              .is('charged_at', null)
+              .select('production_id');
+            claimed = !!(won && won.length);
+          } catch (e) {
+            // No claim means no charge. An unclaimed charge is the exact
+            // fault this block exists to prevent, so a failure here
+            // delivers the breakdown free rather than risk charging twice.
+            console.error('[Slate] Could not claim the charge for production '
+              + production_id + ' — storing without charging: ' + e.message);
+            claimed = false;
+          }
+
+          if (claimed) {
+            const charge = await slateChargeCredit(supabase, user.id);
+            if (charge.ok) {
+              creditsAfter = charge.balance;
+            } else {
+              // The claim is deliberately NOT released. Releasing it
+              // would let a re-save charge for a breakdown already
+              // stored. Leaving it means this one goes uncharged, which
+              // costs us rather than the filmmaker.
+              //
+              // "insufficient" is the real case: two tabs, one credit.
+              // Both passed the guard in breakdown.js before either AI
+              // run finished, the first save took the balance to zero,
+              // this one found nothing left. The breakdown is already
+              // written and is not being taken away again.
+              console.error('[Slate] Credit not charged (' + charge.reason
+                + ') for production ' + production_id + ' — breakdown stored anyway');
+              creditsAfter = (typeof charge.balance === 'number')
+                ? charge.balance : user.credits_remaining;
+            }
+          } else {
+            // Already charged on an earlier save of this same production.
+            // Re-saving a breakdown must never charge a second time.
+            creditsAfter = user.credits_remaining;
+          }
+        } else {
+          creditsAfter = user.credits_remaining;
+        }
+
         await supabase.from('productions').update({
           title: payload.title || 'Untitled Script',
           status: 'completed',
@@ -183,7 +268,15 @@ exports.handler = async function (event) {
       };
     }
 
-    return { statusCode: 200, headers, body: JSON.stringify({ saved: true, kind, production_id }) };
+    // credits_remaining is reported only where it was decided — on a
+    // breakdown save. A schedule or call sheet save must never carry a
+    // balance, because it never charges one, and a number here would
+    // invite a reader to think otherwise.
+    const body = { saved: true, kind, production_id };
+    if (kind === 'breakdown' && creditsAfter !== null) {
+      body.credits_remaining = creditsAfter;
+    }
+    return { statusCode: 200, headers, body: JSON.stringify(body) };
 
   } catch (error) {
     console.error('[Slate] Save crash:', error.message);

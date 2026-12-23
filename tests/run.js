@@ -30,6 +30,7 @@ const PROBES = [
   'callsheet-guard-probe', // what stops a bad call sheet leaving Slate
   'continuity-probe',  // which scenes have to match each other
   'storyday-pass-probe', // the one place we infer, and how it is contained
+  'storyday-auth',     // ...and that the pass gets through its own front door
   'dayorder-probe',    // the order a day is shot in: light forward, one trip per location
   'calltime-probe',    // nobody is called after the scene they open the day with
   'packer-probe',      // how a shoot day is built: pages, light, conservation
@@ -42,6 +43,8 @@ const PROBES = [
   'funnel-probe',      // where the 233 who did not get a breakdown went
   'language-probe',    // one name per language, wherever it is written
   'charge-probe',      // the credit is claimed before it is taken
+  'charge-behaviour',  // ...and the save actually run: who is charged, and when
+  'flashback-probe',   // a flashback ends where the script says it ends
   'subscribe-probe',   // the signup-to-MailerLite hook, and its isolation
   'scope-probe',       // a function exists only where it is declared, not where a probe pastes it
   'model-probe',       // which model reads the script is one setting, and every call obeys it
@@ -80,4 +83,6 @@ console.log('  node tests/homepage-browser.js how far down the homepage people g
 console.log('  node tests/pagefurniture-browser.js  page numbers are not scene numbers');
 console.log('  node tests/layout-browser.js   a PDF page is a layout, not a stream');
 console.log('  node tests/storyday-browser.js the one inference, run against a 401');
+console.log('  node tests/healthcheck-browser.js  the panel, run on a real failure');
+console.log('  node tests/firstrun-browser.js what a filmmaker meets the first time');
 process.exit(failed ? 1 : 0);

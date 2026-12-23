@@ -377,6 +377,18 @@
   .upload-panel { background: var(--ink-2); border: 1px solid var(--line-1); border-radius: var(--r-card); padding: var(--s-8); max-width: 640px; margin: var(--s-8) auto 0; }
   .lang-label { font-family: var(--font-data); font-size: var(--t-slug); letter-spacing: var(--t-eyebrow-tracking); text-transform: uppercase; color: var(--text-2); margin-bottom: var(--s-3); }
   .lang-row { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-8); }
+  .lang-row[hidden] { display: none; }
+  /* One quiet line where eighteen languages and an auto-detect used to be.
+     It still says what
+     Slate will do, so nobody has to wonder whether it read their script
+     right — it just no longer asks before the script is even here. */
+  .lang-summary { display: flex; align-items: baseline; gap: var(--s-3); flex-wrap: wrap;
+                  margin: var(--s-5) 0 var(--s-6); font-size: var(--t-small); color: var(--text-2); }
+  .lang-summary-text strong { color: var(--paper); font-weight: 600; }
+  .lang-summary-toggle { background: none; border: none; padding: 0; cursor: pointer;
+                         color: var(--gold); font-size: var(--t-small); font-weight: 600;
+                         text-decoration: underline; text-underline-offset: 2px; }
+  .lang-summary-toggle:hover { color: var(--gold-bright); }
   .lang-chip { background: var(--ink-3); border: 1px solid var(--line-1); border-radius: var(--r-control); color: var(--text-2); font-size: var(--t-small); padding: var(--s-2) var(--s-4); cursor: pointer; }
   .lang-chip:hover { border-color: var(--line-2); color: var(--paper); }
   .lang-chip.active { background: var(--gold-tint); border-color: var(--gold); color: var(--gold-bright); font-weight: 600; }
@@ -509,8 +521,33 @@
       <h1 class="page-title">Production Workspace</h1>
       <div id="uploadState" style="display:none">
         <div class="upload-panel">
-          <div class="lang-label">Script Language</div>
-          <div class="lang-row" id="langRow">
+          <!-- ── The script comes first ──
+               This panel used to open with eighteen languages and an
+               auto-detect above the dropzone. Auto-detect was already
+               selected, so the choice was unnecessary — but a new filmmaker
+               meeting a row of nineteen buttons reads it as a form to fill
+               in before they are allowed to upload anything. 28 of 77 signups never created anything at
+               all, and this was the first thing all of them saw.
+               The languages are not clutter: Yorùbá, Igbo, Hausa and
+               Kiswahili are the reason Slate exists for this market and are
+               not going anywhere. They sit one line below, opened by anyone
+               who needs them, which is the small minority whose script
+               auto-detect gets wrong. -->
+          <div class="dropzone" id="dropzone">
+            <svg class="dropzone-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M24 6v24m0 0-8-8m8 8 8-8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M8 32v6a2 2 0 0 0 2 2h28a2 2 0 0 0 2-2v-6" stroke-linecap="round"/>
+            </svg>
+            <div class="dropzone-title">Drop your script here</div>
+            <div class="dropzone-sub">or click to browse — PDF, DOCX or TXT</div>
+            <input type="file" id="scriptFileInput" accept=".pdf,.docx,.txt">
+          </div>
+          <div class="lang-summary" id="langSummary">
+            <span class="lang-summary-text">Script language: <strong id="langSummaryValue">Auto-detect</strong></span>
+            <button type="button" class="lang-summary-toggle" id="langToggle"
+                    aria-expanded="false" aria-controls="langRow">Change</button>
+          </div>
+          <div class="lang-row" id="langRow" hidden>
             <button class="lang-chip active" data-lang="auto">🔍 Auto-detect</button>
             <button class="lang-chip" data-lang="en">🇬🇧 English</button>
             <button class="lang-chip" data-lang="yo">🇳🇬 Yorùbá</button>
@@ -530,15 +567,6 @@
             <button class="lang-chip" data-lang="ko">🇰🇷 한국어</button>
             <button class="lang-chip" data-lang="ru">🇷🇺 Русский</button>
             <button class="lang-chip" data-lang="tr">🇹🇷 Türkçe</button>
-          </div>
-          <div class="dropzone" id="dropzone">
-            <svg class="dropzone-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5">
-              <path d="M24 6v24m0 0-8-8m8 8 8-8" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M8 32v6a2 2 0 0 0 2 2h28a2 2 0 0 0 2-2v-6" stroke-linecap="round"/>
-            </svg>
-            <div class="dropzone-title">Drop your screenplay here</div>
-            <div class="dropzone-sub">or click to browse — PDF, DOCX or TXT</div>
-            <input type="file" id="scriptFileInput" accept=".pdf,.docx,.txt">
           </div>
           <div class="file-selected" id="fileSelected" style="margin-top: var(--s-6)">
             <svg class="file-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -1319,13 +1347,52 @@
       var selectedLang = 'auto';
 
       var langRow = document.getElementById('langRow');
+      var langToggle = document.getElementById('langToggle');
+      var langSummaryValue = document.getElementById('langSummaryValue');
+
+      // The chips are folded away by default, so the summary line is now the
+      // only place a filmmaker can see which language Slate will read their
+      // script as. It has to stay true to the chips or it is worse than
+      // showing nothing.
+      function slateSyncLangSummary() {
+        if (!langRow || !langSummaryValue) return;
+        var active = langRow.querySelector('.lang-chip.active');
+        var label = active ? String(active.textContent || '').trim() : 'Auto-detect';
+        // The chip labels carry a flag emoji. The summary reads as a
+        // sentence, so the flag comes off and the name stays.
+        langSummaryValue.textContent =
+          label.replace(/^[^\p{L}]+/u, '').trim() || 'Auto-detect';
+      }
+
       if (langRow) {
         langRow.querySelectorAll('.lang-chip').forEach(function(chip) {
           chip.addEventListener('click', function() {
             langRow.querySelectorAll('.lang-chip').forEach(function(c) { c.classList.remove('active'); });
             chip.classList.add('active');
             selectedLang = chip.getAttribute('data-lang');
+            slateSyncLangSummary();
+            // Chosen, so the row has done its job and folds itself away
+            // again — the script is what this screen is for.
+            if (langToggle && langRow) {
+              langRow.hidden = true;
+              langToggle.setAttribute('aria-expanded', 'false');
+              langToggle.textContent = 'Change';
+            }
           });
+        });
+        slateSyncLangSummary();
+      }
+
+      if (langToggle && langRow) {
+        langToggle.addEventListener('click', function () {
+          var open = langRow.hidden;
+          langRow.hidden = !open;
+          langToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+          langToggle.textContent = open ? 'Close' : 'Change';
+          if (open) {
+            var first = langRow.querySelector('.lang-chip');
+            if (first) first.focus();
+          }
         });
       }
 
@@ -1872,6 +1939,135 @@
         return null;
       }
 
+      // ── A return written into the HEADING ITSELF, unbracketed ──
+      //
+      // slateSceneTypeFrom is only ever handed a parenthetical. A real
+      // 91-scene script run on 14 December marked every one of its returns
+      // as the last part of the slug line instead:
+      //
+      //     INT. MYSTICAL TENT BAR - EVENING - BACK TO PRESENT
+      //     EXT. ABUJA - DAY - FLASHBACK
+      //
+      // Nothing read that. The flashback opened at scene 4, no return was
+      // ever recognised, and the span ran to the end of the film: 88 of 91
+      // scenes marked as another time, in a breakdown a paying user
+      // received. An AD reading it is told the whole picture needs period
+      // costume, hair and makeup.
+      //
+      // This reads the bare heading, and is deliberately allowed to return
+      // ONE value. A RETURN only ever CLOSES a span — it cannot open one.
+      // So the worst this can do is end a flashback a scene early; it can
+      // never spread one. That asymmetry is the whole reason it is safe to
+      // read unbracketed text here, while SLATE_SCENE_MARKER stays a closed
+      // vocabulary on the number line, where a loose match would swallow
+      // the Nollywood layout "SCENE 5  BUS-STOP  EXT/DAY" and lose the
+      // location.
+      //
+      // The phrase is specific enough not to catch a place: "back to" has
+      // to be followed by original, previous, present, normal or scene.
+      //
+      // "scene" is in that list because of the same 14 December script. Ten
+      // of its returns are written as a standalone heading reading "BACK TO
+      // SCENE:" — a form the first version of this missed, which is how the
+      // count of unrecognised returns in that one screenplay went from nine
+      // to nineteen.
+      // No \b on the tail. This parse runs the scene number straight onto the
+      // heading — "BACK TO PRESENT27" — and a word boundary never falls
+      // between T and 2, so requiring one here threw away the real returns
+      // this whole function exists to catch.
+      var SLATE_RETURN_RE =
+        /back\s+to\s+(the\s+)?(original|previous|present|normal|scene)/i;
+
+      function slateReturnInHeading(line) {
+        return SLATE_RETURN_RE.test(String(line || '')) ? 'RETURN' : null;
+      }
+
+      // ── Does this heading OPEN a flashback? ──
+      //
+      // Only the Script Health Check asks this, and only to count. The
+      // breakdown does not: the page scan reads a flashback from a bracketed
+      // annotation alone, and typing one from loose heading text would let
+      // the page OPEN a span, which is the one thing the return-reading
+      // asymmetry above exists to prevent.
+      //
+      // It cannot be slateSceneTypeFrom. That function reads the inside of
+      // brackets, and handed a whole heading it answers "DREAM" to
+      // "INT. DREAM HOUSE - DAY" and hands back "INT. MEMORY LANE CAFE -
+      // DAY" as though the line were its own type. Counting with it would
+      // warn a filmmaker about flashbacks in a film that has none.
+      //
+      // So: the word, and only at the end of the line, after a dash or an
+      // opening bracket. "INT. CAR - NIGHT - FLASHBACK" counts.
+      // "INT. FLASHBACK BAR - NIGHT" is a bar.
+      var SLATE_FLASHBACK_HEAD_RE =
+        /(?:^|[-–—(])\s*(?:IN\s+)?FLASH\s?BACKS?\b[\s):.,\-–—]*$/i;
+
+      function slateFlashbackInHeading(line) {
+        return SLATE_FLASHBACK_HEAD_RE.test(String(line || '')) ? 'FLASHBACK' : null;
+      }
+
+      // ── One reading of a scene type, for every branch of the scan ──
+      //
+      // slateSceneMarksIn has four places where it records a scene, one per
+      // script layout. Reading a return out of the heading was added to ONE
+      // of them, so a script that writes "BACK TO SCENE:" was read if its
+      // numbers sat in a particular place on the page and missed in every
+      // other layout. The regexes were right; three branches never called
+      // them. The bug was the duplication, so the fix is to stop duplicating.
+      //
+      // bracketText is the inside of a trailing (...) — the only input
+      // slateSceneTypeFrom is safe on, and the only one allowed to produce a
+      // FLASHBACK. Everything read out of loose line text can only ever be a
+      // RETURN, which closes a span and never opens one.
+      function slateTypeForHeading(bracketText, lineText, headText) {
+        var t = bracketText ? slateSceneTypeFrom(bracketText) : null;
+        if (t) return t;
+        var a = String(lineText || ''), b = String(headText || '');
+        return slateReturnInHeading(a) || slateReturnInHeading(b)
+          || (slateTransitionPlace(a) === null && slateTransitionPlace(b) === null
+                ? null : 'RETURN');
+      }
+
+      // ── A transition line is not a place, though it often names one ──
+      //
+      // Handed a heading that reads only "BACK TO SCENE:", slateParseHeading
+      // does the only thing it can and reads the whole line as a location.
+      // Ten scenes in that breakdown came back located at "Back To Scene:" —
+      // and the packer groups scenes by location, so ten scenes from across
+      // the film would have gathered into one shoot day at a place that does
+      // not exist.
+      //
+      // The same script also writes "BACK TO DESERT." and "BACK TO DESERT
+      // SCENE:". Those are returns too, and unlike the others they say where
+      // to. Dropping the word Desert would cost the 1st AD a real location,
+      // so it is kept and the transition wording around it is what goes.
+      //
+      // The test is the WHOLE line, not a phrase inside it: nothing but
+      // "back to <something>", with no INT or EXT in front. That anchor is
+      // what keeps "INT. BACK TO BACK BAR - NIGHT" a bar.
+      //
+      // Returns null for an ordinary heading. Otherwise the place returned
+      // to — which is '' when the line names none.
+      // No semicolon in the trailing class, on purpose: the probes lift this
+      // declaration by slicing to the first ';' in the file, and one inside
+      // the pattern truncates it mid-regex. No scene heading ends in one.
+      var SLATE_BACK_TO_LINE = /^[\s\-–—]*back\s+to\s+([\s\S]*?)[\s:.,\-–—]*$/i;
+
+      function slateTransitionPlace(text) {
+        var t = String(text || '').trim();
+        if (!t || /^(int|ext|i\/e|int\.?\/ext)\b/i.test(t)) return null;
+        var m = t.match(SLATE_BACK_TO_LINE);
+        if (!m) return null;
+        var rest = String(m[1] || '')
+          .replace(/^the\s+/i, '')
+          .replace(/\bscenes?\b/ig, '')
+          .replace(/\s{2,}/g, ' ')
+          .replace(/^[\s:;.,\-–—]+|[\s:;.,\-–—]+$/g, '');
+        // "back to present", "back to the original", "back to normal" — the
+        // closed phrase list. These name a moment in the story, not a place.
+        return /^(original|previous|present|normal)$/i.test(rest) ? '' : rest;
+      }
+
       // One scan, two answers. slateSceneNumbersIn keeps returning plain
       // numbers because the merge and the splitter both count on that; this
       // returns the same list with the annotation alongside each one.
@@ -2376,7 +2572,9 @@
           var nb = slateNextNonBlank(raw, i + 1);
           var m = slateLoneSceneNumber(raw[i], nb.text);
           if (m) {
-            var note = slateSceneTypeFrom(m.note);
+            // nb.text is the line under the number, which is where a
+            // standalone "BACK TO SCENE:" sits in this layout.
+            var note = slateTypeForHeading(m.note, nb.text, raw[i]);
             if (nb.index < raw.length && headStart.test(nb.text)) {
               out.push({ number: m.number, type: note, at: i,
                          head: slateHeadTextAt(raw, i, nb.index) }); i = nb.index; continue;
@@ -2399,7 +2597,16 @@
           if (mh) {
             var mhp = raw[i].match(/\(([^)]*)\)[ \t]*$/);
             out.push({ number: mh.number,
-                       type: mhp ? slateSceneTypeFrom(mhp[1]) : slateSceneTypeFrom(mh.text),
+                       // mh.text with no brackets keeps going to
+                       // slateSceneTypeFrom, as it always has. See the note
+                       // on slateFlashbackInHeading: that is a whole heading
+                       // reaching a reader built for bracket contents, and it
+                       // mistypes a location called "Dream House". Left as it
+                       // is on purpose — changing it moves scene types on
+                       // every margin-numbered script, which is its own job.
+                       type: mhp ? slateSceneTypeFrom(mhp[1])
+                                 : (slateSceneTypeFrom(mh.text)
+                                    || slateTypeForHeading(null, raw[i], mh.text)),
                        at: i, head: mh.text });
             inSeq = /MONTAGE|SERIES OF/i.test(mh.text);
             continue;
@@ -2447,9 +2654,19 @@
             // where the number is all there is. This is the copy that
             // reaches the report: slateRecordNumbers reads it into
             // window.slateChunkNumbers, which is what labelFor prints.
+            // The bracketed annotation first, because a writer who brackets
+            // it meant it. Failing that, a return written plainly into the
+            // heading — see slateReturnInHeading for why only a return is
+            // read this way.
+            // Three readings, in order of how plainly the writer said it: a
+            // bracketed annotation, one of the closed return phrases inside
+            // the heading, then a whole line that is nothing but "back to
+            // <somewhere>". The last is what catches "BACK TO DESERT SCENE:",
+            // which no phrase list would ever hold.
+            var plainHead = slateHeadTextAt(raw, i, i);
             out.push({ number: wn ? slateCleanSceneNumber(wn[1] || wn[2]) : null,
-                       type: hp ? slateSceneTypeFrom(hp[1]) : null, at: i,
-                       head: slateHeadTextAt(raw, i, i) });
+                       type: slateTypeForHeading(hp ? hp[1] : null, raw[i], plainHead),
+                       at: i, head: plainHead });
           }
         }
         // Each scene runs from its own heading to the next one. Measured here
@@ -4124,14 +4341,28 @@
             var headTxt = String(slateAllHeads[hi] || '');
             if (!headTxt || SLATE_CONTD_RE.test(headTxt)) return null;
             var parsed = slateParseHeading(headTxt);
+            // A heading that is nothing but a transition names no place of
+            // its own, or names only the one being returned to. The scene
+            // itself stays — the writer numbered it, and a scene that
+            // disappears is far worse than one whose location the script did
+            // not restate — but it is not given a location it never had.
+            // Blank reads as unstated, which is true. "Back To Scene:" reads
+            // as somewhere to send a unit.
+            var slateReturnTo = parsed.int_ext ? null
+              : slateTransitionPlace(parsed.location);
             var out = {
               scene_number: slateAllNums[hi] || null,
               int_ext: parsed.int_ext,
               // The place travelled to, and the room lit — kept apart, as
               // on every other scene. Putting the location in both made a
               // restored scene group under a set nobody lights.
-              location: parsed.location,
-              set: parsed.set || '',
+              location: slateReturnTo === null ? parsed.location : slateReturnTo,
+              set: slateReturnTo === null ? (parsed.set || '') : '',
+              // A transition line is a scene in the writer's numbering with
+              // no action of its own. The restored-scene note uses this to
+              // stop telling the filmmaker to check it against their pages:
+              // there is nothing on the page to check it against.
+              slate_transition_only: slateReturnTo !== null,
               time_of_day: parsed.time_of_day,
               description: '',
               cast: [], props: [], costume: [], equipment: [], stunts: [],
@@ -4167,7 +4398,9 @@
               if (!made) continue;
               slateOrdered.push(made);
               slateOrderedMatch.push(slateHeadCursor);
-              slateRestored.push({ number: made.scene_number, head: slateAllHeads[slateHeadCursor] });
+              slateRestored.push({ number: made.scene_number,
+                                   head: slateAllHeads[slateHeadCursor],
+                                   transition: !!made.slate_transition_only });
             }
           };
           for (var so = 0; so < merged.scenes.length; so++) {
@@ -4301,6 +4534,45 @@
         // Derive it rather than ask: the answer is on the page, in the scene
         // above. The same reasoning as the flashback spans, which already
         // carry across scenes the script does not mark.
+
+        // ── A scene number welded onto the time of day ──
+        //
+        // The 14 December script extracts with its scene numbers running
+        // onto the end of the heading text, the same way "BACK TO PRESENT27"
+        // did. Seven scenes came back reading "DAY -14" and "CONTINUOUS 19".
+        //
+        // On a call sheet that prints as "DAY -14", which is not what a
+        // document from an international production looks like. But the
+        // worse harm is right below this comment: the test for CONTINUOUS is
+        // anchored, so "CONTINUOUS 19" does not match it. Those three scenes
+        // never inherited the time of day from the scene above them — and
+        // the unusable value became what the scenes AFTER them inherited
+        // instead. One number on one page, and the lighting plan for a run
+        // of scenes is wrong.
+        //
+        // Why not simply strip digits: across every breakdown ever made,
+        // exactly three time-of-day values contain a digit. Two are this
+        // fault. The third is "5 P.M.", which is a writer saying 5 P.M. So
+        // the number only goes when a known time-of-day word comes FIRST —
+        // "5 P.M." leads with its number and is left alone. A separator is
+        // required too, so nothing touches a value the writer ran together
+        // themselves.
+        (function () {
+          var W = 'DAY|DAYLIGHT|NIGHT|MORNING|AFTERNOON|EVENING|DAWN|DUSK'
+                + '|SUNSET|SUNRISE|SUNDOWN|MAGIC HOUR|CONTINUOUS|CONT\'?D?\\.?'
+                + '|MOMENTS? LATER|LATER|SAME TIME|SAME';
+          var runOn = new RegExp('^(' + W + ')[\\s\\-\u2013\u2014]+[0-9]+[A-Za-z]?$', 'i');
+          merged.scenes.forEach(function (s) {
+            var v = String(s.time_of_day == null ? '' : s.time_of_day).trim();
+            var m = v.match(runOn);
+            if (!m) return;
+            s.time_of_day = m[1];
+            // Kept so the change is auditable from the stored breakdown
+            // rather than only from this comment.
+            s.slate_time_renumbered = v;
+          });
+        })();
+
         (function () {
           var slateLastTime = null;
           merged.scenes.forEach(function (s) {
@@ -4787,6 +5059,11 @@
         if (lab) lab.textContent = label || '';
       }
 
+      // Optimistic only. The credit is taken when the breakdown is SAVED,
+      // not when the run finishes, so this moves the number while the save
+      // is in flight and slateApplyCreditBalance below corrects it to the
+      // server's figure. If the save never succeeds, no credit was taken and
+      // the balance restored on the next page load is the true one.
       function updateCreditsAfterRun(user, isAdmin) {
         if (isAdmin) return;
         try {
@@ -4795,6 +5072,25 @@
           ['sidebarCredits', 'creditsNum', 'navCreditsCount'].forEach(function(id) {
             var el = document.getElementById(id);
             if (el) el.textContent = user.credits_remaining;
+          });
+        } catch (e) {}
+      }
+
+      // The balance the SERVER reports after charging, which is the only one
+      // that is true. Written to the same three places the optimistic
+      // decrement touches, so the two cannot disagree on screen.
+      function slateApplyCreditBalance(n) {
+        if (typeof n !== 'number') return;
+        try {
+          var raw = localStorage.getItem('scriptiq_user');
+          var u = raw ? JSON.parse(raw) : null;
+          if (u) {
+            u.credits_remaining = n;
+            localStorage.setItem('scriptiq_user', JSON.stringify(u));
+          }
+          ['sidebarCredits', 'creditsNum', 'navCreditsCount'].forEach(function(id) {
+            var el = document.getElementById(id);
+            if (el) el.textContent = n;
           });
         } catch (e) {}
       }
@@ -5060,9 +5356,57 @@
       // "Some scenes may be incomplete" is a sentence nobody can act on;
       // "scene 3A came from your script" is one a production manager
       // checks against the page in ten seconds.
+      // ── Why this note counts two things, not one ──
+      //
+      // On 14 December it told a filmmaker "15 scenes here were read from
+      // your script, not from the breakdown. Check them against your pages
+      // before you schedule." Ten of those fifteen were transition lines —
+      // "BACK TO SCENE:" — which the writer numbered and which carry no
+      // action of their own. There was nothing on the page to check them
+      // against. Only five were scenes the model actually missed.
+      //
+      // A warning that is wrong two times in three is a warning filmmakers
+      // learn to scroll past, and this note is the one thing standing
+      // between a thin breakdown and a shoot day. So the count that leads is
+      // the count that needs acting on, and the transitions are named after
+      // it as what they are.
       function slateRestoredNote(restored) {
-        var list = (restored || []);
-        if (!list.length) return null;
+        var all = (restored || []);
+        if (!all.length) return null;
+
+        var trans = all.filter(function (m) { return m.transition; });
+        var list = all.filter(function (m) { return !m.transition; });
+
+        var nameOne = function (m) {
+          if (m.number) return 'scene ' + m.number;
+          var h = String(m.head || '').replace(/\s+/g, ' ').trim();
+          return h ? '\u201c' + h.slice(0, 44) + '\u201d' : 'one heading';
+        };
+        var transShown = trans.slice(0, 6).map(nameOne).join(', ')
+          + (trans.length > 6 ? ' and ' + (trans.length - 6) + ' more' : '');
+        var transOne = trans.length === 1;
+        var transSentence = trans.length
+          ? ' <strong>' + trans.length + ' transition line'
+            + (transOne ? '' : 's') + '</strong> (' + transShown + ') '
+            + (transOne ? 'was' : 'were') + ' also numbered by your script and '
+            + (transOne ? 'is' : 'are') + ' in the list, but a line like '
+            + '\u201cBACK TO SCENE\u201d carries no action of its own, so there is '
+            + 'nothing there to break down.'
+          : '';
+
+        // Nothing the model actually missed — only the writer's own
+        // transition lines. That is not a warning, it is an explanation,
+        // and it must not be dressed as one.
+        if (!list.length) {
+          return '<strong>' + trans.length + ' transition line'
+            + (transOne ? '' : 's') + ' in the list</strong>: ' + transShown
+            + '. Your script numbers ' + (transOne ? 'it' : 'them')
+            + ', so ' + (transOne ? 'it is' : 'they are') + ' kept with '
+            + (transOne ? 'its' : 'their') + ' number, but a line like '
+            + '\u201cBACK TO SCENE\u201d carries no action of its own and has no '
+            + 'cast or elements to break down. Nothing to check.';
+        }
+
         var named = list.map(function (m) {
           if (m.number) return 'scene ' + m.number;
           var head = String(m.head || '').replace(/\s+/g, ' ').trim();
@@ -5076,17 +5420,29 @@
         return '<strong>' + list.length + ' scene' + (one ? '' : 's')
           + ' here ' + (one ? 'was' : 'were') + ' read from your script, not from the '
           + 'breakdown</strong>: ' + shown + '. ' + (one ? 'It is' : 'They are')
+          // "where your script names one" rather than a flat promise of a
+          // location: a heading that reads only "BACK TO SCENE:" names no
+          // place, and that scene's location is deliberately left blank
+          // rather than filled with the transition text. Claiming a location
+          // we do not have is the thing this note exists to avoid.
           + ' in the list with ' + (one ? 'its' : 'their') + ' number, page and '
-          + 'location, but no cast or elements came back for '
-          + (one ? 'it' : 'them') + '. Check '
-          + (one ? 'it' : 'them') + ' against your pages before you schedule.';
+          + 'location where your script names one, but no cast or elements '
+          + 'came back for ' + (one ? 'it' : 'them') + '. Check '
+          + (one ? 'it' : 'them') + ' against your pages before you schedule.'
+          + transSentence;
       }
 
       function slateRestoredNoteHtml(restored) {
         var note = slateRestoredNote(restored);
         if (!note) return '';
+        // Amber is a warning, and a warning is a claim that something needs
+        // doing. When every restored row is one of the writer's own
+        // transition lines there is nothing to do, and the note says so — so
+        // it must not also be shouting in the colour that means otherwise.
+        var actionable = (restored || []).some(function (m) { return !m.transition; });
+        var c = actionable ? 'var(--warn,#C97E3D)' : 'var(--text-2,#B5AFA3)';
         return '<div style="margin-top:10px;padding:10px 14px;border-radius:6px;font-size:12px;'
-          + 'line-height:1.5;border:1px solid var(--warn,#C97E3D);color:var(--warn,#C97E3D)">'
+          + 'line-height:1.5;border:1px solid ' + c + ';color:' + c + '">'
           + note + '</div>';
       }
 
@@ -5369,19 +5725,24 @@
       }
 
       // ── SAVING WORK, PROPERLY ──
-      // The server charges the credit the moment the last section finishes.
-      // The breakdown itself is only stored when the BROWSER sends the
-      // assembled version here. Those are two separate events, and until now
-      // the browser tried once and gave up quietly.
+      // This is where the credit is taken, because this is where the
+      // breakdown is STORED.
       //
-      // On a phone on a Nigerian mobile network, posting a large breakdown
-      // often does not succeed first time. Six filmmakers were charged a
-      // credit and their work was never stored — they saw it on screen, then
-      // found nothing under Productions when they came back.
+      // It did not use to be. The server charged on the last section and the
+      // browser stored the assembled breakdown afterwards — two separate
+      // events with the filmmaker's phone in between. The retry below was
+      // built to cover that gap and could not: three attempts cannot save a
+      // response that never arrived, or a tab that was closed.
       //
-      // Now: three attempts, and if it still fails the filmmaker is TOLD,
-      // with a button to try again. Their work is on screen and in local
-      // storage either way, so a retry costs them nothing and no credit.
+      // By 21 December thirteen of sixty-one paid runs had stored nothing,
+      // across seven filmmakers, six of them in December alone. So the
+      // charge moved to the save, where the document demonstrably exists.
+      //
+      // The retry stays, because it is still the right behaviour: three
+      // attempts, and if it still fails the filmmaker is TOLD, with a button
+      // to try again. Their work is on screen and in local storage either
+      // way. The difference is that a failed save now costs them no credit
+      // at all, so the retry really is free.
       async function slateSave(kind, body, opts) {
         opts = opts || {};
         var lastError = null;
@@ -5394,6 +5755,13 @@
             });
             var json = await res.json();
             if (json && json.saved) {
+              // The authoritative balance comes from here now, because the
+              // save is what charges. updateCreditsAfterRun has already
+              // decremented optimistically so the number moves while this is
+              // in flight; this corrects it to what the server actually did.
+              if (kind === 'breakdown' && typeof json.credits_remaining === 'number') {
+                slateApplyCreditBalance(json.credits_remaining);
+              }
               slateClearSaveWarning(kind);
               return { saved: true };
             }
@@ -5496,8 +5864,25 @@
           // The reference below is the production id, which is already in
           // our logs against every section of this run. It finds the run
           // faster than the screenplay would, and costs them nothing.
+          // ── hello@, not support@ ──
+          //
+          // This said support@missolowo.com. That address has never been
+          // routed: searching every message ever delivered to the domain
+          // found around two hundred at hello@ and not one at support@. A
+          // test sent to it on 23 December arrived nowhere and bounced
+          // nowhere either — mail to it is accepted and then falls silent.
+          //
+          // This line is the worst place in the product for that. It fires
+          // when a filmmaker's breakdown has just failed, at the moment they
+          // are most likely to write in. Every one who did as the product
+          // told them wrote into a void, got no reply, and had nothing to
+          // tell them the address was dead.
+          //
+          // hello@ is what the homepage, the privacy page and the data
+          // deletion promise all use, and it demonstrably works. This line
+          // was the only place in the product that said otherwise.
           return 'A section of this screenplay took too long to process. Nothing has been charged. '
-            + 'Please try again — if it keeps happening, email support@missolowo.com'
+            + 'Please try again — if it keeps happening, email hello@missolowo.com'
             + slateSupportRef() + ' and we will look into it. You do not need to send your screenplay.';
         }
         if (/disabled/i.test(r)) return r;
@@ -9896,6 +10281,58 @@
               + (variantPairs.length > 1 ? '  (and ' + (variantPairs.length - 1) + ' more)' : '')
               + '. Review before export.' });
         }
+        // ── A flashback that never comes back ──
+        //
+        // The panel scored the 14 December script 100, green, "Ready to
+        // break down", with no findings at all. It was not wrong by its own
+        // lights: every heading was read and every scene numbered. The
+        // script was fine. What went wrong was downstream — the flashback
+        // opened at scene 4 and ran to the end of the film, and that
+        // document told a 1st AD the whole picture needed period costume.
+        //
+        // So the panel had nothing to say about the one thing that mattered.
+        // This is the check it was missing, and it asks the narrowest
+        // question that still catches it: are there flashbacks, and does the
+        // script ever come back?
+        //
+        // Both answers come from slateSceneMarksIn — the SAME reader the
+        // breakdown uses. A second reader here would be a new way for the
+        // panel and the document to disagree, which this file has been
+        // burned by twice already.
+        //
+        // It stays quiet in the two innocent cases: a script with no
+        // flashbacks at all, and a script whose returns we can see. It fires
+        // when flashbacks open and nothing closes them — which is either a
+        // film that genuinely ends mid-flashback, or a film whose returns we
+        // could not read. We cannot tell which from here, so the wording
+        // says what to check rather than asserting which it is.
+        try {
+          var slateMarks = slateSceneMarksIn(text) || [];
+          var slateFlashbacks = 0, slateReturns = 0;
+          slateMarks.forEach(function (m) {
+            var h = String(m.head || '');
+            // The mark's own type covers the bracketed form and the returns
+            // the scan now reads. The heading text covers an unbracketed
+            // "- FLASHBACK", which the scan deliberately does not type.
+            if (m.type === 'RETURN') { slateReturns++; return; }
+            if (m.type === 'FLASHBACK' || slateFlashbackInHeading(h)) slateFlashbacks++;
+          });
+          if (slateFlashbacks > 0 && slateReturns === 0) {
+            findings.push({
+              level: 'high',
+              title: slateFlashbacks + ' flashback'
+                + (slateFlashbacks > 1 ? 's' : '') + ' with no return to the present',
+              detail: 'Your script marks ' + (slateFlashbacks > 1 ? 'these as flashbacks' : 'this as a flashback')
+                + ' but we did not find anywhere it comes back. Everything after '
+                + (slateFlashbacks > 1 ? 'the first one' : 'it')
+                + ' will be treated as part of the flashback — which changes '
+                + 'costume, hair and makeup for every scene that follows. If '
+                + 'your script does come back, check how that line is written '
+                + 'before you schedule.'
+            });
+          }
+        } catch (e) {}
+
         // Score — weighted so well-formed scripts land green
         var score = 100;
         findings.forEach(function (f) {
@@ -9948,20 +10385,54 @@
           '<div style="padding:22px 24px;background:var(--ink-2,#1B1D22)">'
           + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">'
           + '<div><div style="font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--gold,#D4A64A)">Welcome to Missolowo Slate</div>'
+          // ── What this panel is for ──
+          //
+          // It used to lead with "You have 3 free credits ready to use",
+          // explain what a credit buys, and link to the credit packs — all
+          // before the filmmaker had done anything. It was a price list
+          // standing where a first step should be. 28 of 77 signups never
+          // created a single production, and this is what greeted them.
+          //
+          // It now says what to do, in one line, in the order it happens.
+          // The credits are still named, because arriving with three free
+          // runs is good news — but they are a footnote to the instruction,
+          // not the headline. The link to buy more is gone: nobody who has
+          // not yet used the product needs to be sold more of it.
           + '<div style="font-family:var(--font-display);font-size:20px;color:var(--paper,#F4EFE6);margin-top:6px">'
-          + 'You have ' + credits + ' free credits ready to use.</div></div>'
+          // "above", not "below": this panel renders after the upload panel
+          // in the DOM, so the dropzone is above it on every width. The
+          // first draft said "below" and only rendering the page caught it.
+          // The order stays this way on purpose — on a phone the dropzone
+          // has to be the thing above the fold, not the greeting.
+          + 'Drop your script in the box above to begin.</div></div>'
           + '<button id="wsWelcomeClose" aria-label="Dismiss" style="background:none;border:none;color:var(--text-3,#7D786E);font-size:20px;cursor:pointer;line-height:1">&times;</button>'
           + '</div>'
           + '<div style="color:var(--text-2,#B5AFA3);font-size:13px;margin-top:12px">'
-          + 'Each credit prepares one screenplay for production, and includes:</div>'
-          + '<div style="display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:10px;color:var(--paper,#F4EFE6);font-size:13px">'
-          + '<span><span style="color:var(--gold,#D4A64A)">\u2713</span> Script Breakdown</span>'
-          + '<span><span style="color:var(--gold,#D4A64A)">\u2713</span> Shooting Schedule</span>'
-          + '<span><span style="color:var(--gold,#D4A64A)">\u2713</span> Call Sheet</span>'
+          + 'PDF, DOCX or TXT. Slate reads it, then gives you three documents '
+          + 'in this order:</div>'
+          // No arrow between the steps. logistics-probe bans U+2192 across
+          // the file because the PDF font does not carry it and it printed
+          // as punctuation on a real call sheet. This is browser HTML and
+          // would have rendered fine, but the ban is worth more than the
+          // arrow: the next person to move this markup into an export path
+          // would have shipped the bug again. The numbers carry the order.
+          + '<div style="display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px;color:var(--paper,#F4EFE6);font-size:13px;align-items:center">'
+          + '<span><span style="color:var(--gold,#D4A64A);font-weight:600">1</span> Script Breakdown</span>'
+          + '<span><span style="color:var(--gold,#D4A64A);font-weight:600">2</span> Shooting Schedule</span>'
+          + '<span><span style="color:var(--gold,#D4A64A);font-weight:600">3</span> Call Sheet</span>'
           + '</div>'
           + '<div style="color:var(--text-2,#B5AFA3);font-size:13px;margin-top:14px">'
-          + 'When your free credits are used up, you can buy more at any time \u2014 '
-          + '<a href="#billing" style="color:var(--gold,#D4A64A);font-weight:600">see credit packs</a>.</div>'
+          + 'A feature-length screenplay takes a few minutes. You have '
+          // "one credit covers the screenplay" is checked, not assumed: only
+          // save.js charges, only for a breakdown, and only once per
+          // production_id. The schedule and the call sheet are free, and so
+          // is re-running the breakdown on a production already paid for.
+          // What is NOT free is uploading the same script again as a new
+          // production — so this does not say "revise as often as you like",
+          // which a filmmaker would fairly read as covering a re-upload.
+          + '<strong style="color:var(--paper,#F4EFE6)">' + credits + ' free credit'
+          + (credits === 1 ? '' : 's') + '</strong>, and one credit covers the whole '
+          + 'screenplay \u2014 the breakdown, the schedule and the call sheet together.</div>'
           + '<div style="color:var(--text-2,#B5AFA3);font-size:13px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line-1,#2E323A)">'
           + 'As one of our Founding Testers, your feedback is genuinely valuable. If something breaks, '
           + 'looks wrong, or could be better, use '

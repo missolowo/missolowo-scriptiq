@@ -92,6 +92,11 @@ const SRC = [
   stmt('var SLATE_HEAD ='),
   stmt('var SLATE_NUM  ='),
   block('function slateParseHeading'),
+  // A heading that reads only "BACK TO SCENE:" names no place, and the
+  // rebuild asks this before it stores one. Pasted here because the rebuild
+  // runs inside the merge, which is what this probe exercises.
+  stmt('var SLATE_BACK_TO_LINE'),
+  block('function slateTransitionPlace'),
   // The continuity key, normalised at the boundary. The merge is where the
   // model's answer arrives, so it is the one place that reads it — which is
   // why this probe needs it and the two serverless functions do not.
@@ -901,6 +906,144 @@ console.log('\nBut only where the page actually says something');
   const kept = out.scenes.find(s => /Somewhere/i.test(s.location || ''));
   ok('an unmatched scene keeps the model\u2019s location', !!kept,
      JSON.stringify(out.scenes.map(s => s.location)));
+}
+
+console.log('\nA scene number welded onto the time of day');
+{
+  // ── Why this is not a cosmetic fix ──
+  //
+  // The 14 December script extracted with its numbers running onto the
+  // heading, so seven scenes came back reading "DAY -14" and
+  // "CONTINUOUS 19". On a call sheet that prints as "DAY -14".
+  //
+  // The real harm is the CONTINUOUS inheritance right below it. That test is
+  // anchored, so "CONTINUOUS 19" does not match: those scenes never
+  // inherited the time of day from the scene above, AND the unusable value
+  // became what the scenes after them inherited instead. One number on one
+  // page, and a run of scenes is lit wrong.
+  // No page to match against here: this is about the model's own values, so
+  // the chunk records are cleared and scenes are read by position.
+  win.slateChunkHeads = null; win.slateChunkNumbers = null;
+  const out = merge([{ scenes: [
+    Object.assign(scene(1, 'Bar', ['ADA']), { time_of_day: 'NIGHT' }),
+    Object.assign(scene(2, 'Bar', ['ADA']), { time_of_day: 'CONTINUOUS 19' }),
+    Object.assign(scene(3, 'Bar', ['ADA']), { time_of_day: 'CONTINUOUS' }),
+    Object.assign(scene(4, 'Street', ['ADA']), { time_of_day: 'DAY -14' }),
+    Object.assign(scene(5, 'Office', ['ADA']), { time_of_day: '5 P.M.' })
+  ]}]);
+  const at = i => out.scenes[i] || {};
+  const tod = i => at(i).time_of_day;
+
+  ok('"DAY -14" becomes DAY', tod(3) === 'DAY', JSON.stringify(tod(3)));
+  ok('  ...and the original is kept for the record',
+     at(3).slate_time_renumbered === 'DAY -14',
+     'a silent rewrite of a filmmaker\u2019s own words is not auditable');
+
+  ok('"CONTINUOUS 19" inherits the night above it',
+     tod(1) === 'NIGHT', JSON.stringify(tod(1))
+     + ' — this is the scheduling harm, not the printing one');
+  ok('  ...and does not poison what the next scene inherits',
+     tod(2) === 'NIGHT', JSON.stringify(tod(2)));
+
+  ok('"5 P.M." is left exactly as the writer wrote it',
+     tod(4) === '5 P.M.', JSON.stringify(tod(4))
+     + ' — across every breakdown ever made this is the only digit-bearing '
+     + 'time of day that is real, and stripping digits would have destroyed it');
+  ok('  ...and is not marked as rewritten', !at(4).slate_time_renumbered);
+
+  ok('an ordinary NIGHT is untouched', tod(0) === 'NIGHT', JSON.stringify(tod(0)));
+}
+
+console.log('\nA transition the model skipped is flagged as one, by the merge itself');
+{
+  // The note's split is only as good as the flag it reads, and the flag is
+  // set two hundred lines away in slateFromPage. This drives the real merge
+  // so the two cannot drift apart: the model returns scene 1 and misses
+  // both 2 and 3, and the page rebuilds them.
+  win.slateChunkHeads = [['INT. BAR - NIGHT - FLASHBACK', 'BACK TO SCENE:',
+                          'INT. SIMI\u2019S HOUSE - EVENING']];
+  win.slateChunkNumbers = [['1', '2', '3']];
+  const out = merge([{ scenes: [scene(1, 'Bar', ['ADA'])] }]);
+  win.slateChunkHeads = null; win.slateChunkNumbers = null;
+
+  const restored = out.slate_restored || [];
+  ok('both missed scenes came back', restored.length === 2,
+     JSON.stringify(restored));
+  const t = restored.find(r => r.number === '2');
+  const r = restored.find(r => r.number === '3');
+  ok('  the transition line is flagged as a transition',
+     !!t && t.transition === true, JSON.stringify(t));
+  ok('  the real scene is not',
+     !!r && !r.transition, JSON.stringify(r));
+
+  const sc2 = out.scenes.find(s => String(s.scene_number) === '2');
+  ok('  ...and the transition scene survives, with no invented place',
+     !!sc2 && sc2.location === '' && sc2.set === '',
+     JSON.stringify(sc2 && [sc2.location, sc2.set]));
+  ok('  ...while the real one keeps the location off the page',
+     out.scenes.some(s => /Simi/i.test(s.location || '')),
+     JSON.stringify(out.scenes.map(s => s.location)));
+}
+
+console.log('\nThe restored-scene note counts what needs acting on');
+{
+  // ── The warning that cried wolf ten times out of fifteen ──
+  //
+  // On 14 December it told a filmmaker "15 scenes here were read from your
+  // script, not from the breakdown. Check them against your pages before
+  // you schedule." Ten of the fifteen were the writer's own transition
+  // lines — "BACK TO SCENE:" — which carry no action, so there was nothing
+  // on the page to check them against. Five were real.
+  //
+  // This note is the one thing standing between a thin breakdown and a
+  // shoot day. A filmmaker who checks it twice, finds nothing both times
+  // and stops reading it has been taught to ignore it by the note itself.
+  const note = new Function(block('function slateRestoredNote')
+    + '; return slateRestoredNote;')();
+  const plain = (r) => String(note(r) || '').replace(/<[^>]+>/g, '');
+  const T = (n) => ({ number: String(n), head: 'BACK TO SCENE:', transition: true });
+  const R = (n) => ({ number: String(n), head: 'INT. SIMI\u2019S HOUSE - EVENING', transition: false });
+
+  const real14Dec = [R(18), R(36), R(42), R(43), R(44),
+                     T(12), T(15), T(22), T(30), T(34),
+                     T(37), T(40), T(45), T(50), T(55)];
+  const s = plain(real14Dec);
+
+  ok('it leads with the 5 the model actually missed',
+     /^5 scenes here were read from your script/.test(s), s.slice(0, 90));
+  ok('  ...not the 15 it used to claim',
+     !/^15 /.test(s) && s.indexOf('15 scenes') < 0, s.slice(0, 90));
+  ok('  ...names those five and no transition among them',
+     ['18', '36', '42', '43', '44'].every(n => s.indexOf('scene ' + n) >= 0),
+     s);
+  ok('  ...and still accounts for the ten, as transitions',
+     /10 transition lines/.test(s) && /nothing there to break down/.test(s),
+     'a scene that silently vanishes from the note is worse than one over-counted');
+  ok('  ...telling them to check only the real ones',
+     s.indexOf('Check them against your pages') >= 0
+     && s.indexOf('Check them against your pages') < s.indexOf('10 transition lines'),
+     'the instruction must sit with the scenes it applies to');
+
+  const transOnly = plain([T(12), T(15), T(22)]);
+  ok('transitions alone are an explanation, not a warning',
+     /^3 transition lines in the list/.test(transOnly)
+     && /Nothing to check\.$/.test(transOnly), transOnly);
+  ok('  ...and do not tell the filmmaker to check their pages',
+     transOnly.indexOf('against your pages') < 0, transOnly);
+
+  ok('one real miss still reads as one',
+     /^1 scene here was read/.test(plain([R(18)])), plain([R(18)]));
+  ok('nothing restored is still no note',
+     note([]) === null && note(null) === null);
+
+  // The box colour is part of the claim: amber means act.
+  const html = new Function(block('function slateRestoredNote') + '\n'
+    + block('function slateRestoredNoteHtml') + '; return slateRestoredNoteHtml;')();
+  ok('the box is amber when something needs doing',
+     /--warn/.test(html([R(18), T(12)])), 'mixed list must still warn');
+  ok('  ...and is not amber when nothing does',
+     !/--warn/.test(html([T(12), T(15)])),
+     'shouting in warning colour while saying "nothing to check" is the same lie twice');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
