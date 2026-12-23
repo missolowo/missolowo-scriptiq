@@ -208,5 +208,52 @@ console.log('\nParking, catering and transport are asked for and printed');
      'a Lagos production manager should recognise their own answer in it');
 }
 
+console.log('\nA day header stays on the paper');
+{
+  // ── Found on the first real schedule after the Story Day fix ──
+  //
+  // sectionHeader drew its label with one doc.text() at x=15 and no width.
+  // jsPDF draws whatever it is given straight past the paper edge. Most
+  // headers are short ("Report 1 — Scene Breakdown") so it never showed.
+  //
+  // The schedule's day header is not short. It carries the day, the date,
+  // every location, the page count and the story days. On 23 December, the
+  // first schedule ever produced with story days in it printed:
+  //
+  //   DAY 02 OF 02 · WEDNESDAY, 1 JULY 2026 · ADUKE'S WORKSHOP · OJA
+  //   TUNTUN MARKET · ADUKE'S COMPOUND · 1 0/8 PAGES · STORY D
+  //
+  // cut off mid-word at the margin, on a document a 1st AD prints and
+  // carries. The part that fell off the page was the story days — the thing
+  // that release existed to compute.
+  //
+  // It had been latent for as long as the header existed. Every run before
+  // then returned 401, so the story-day suffix was always empty and the line
+  // always fitted. Fixing one fault is what made the other one visible.
+  const fn = block(APP, 'function sectionHeader');
+
+  ok('the header is wrapped to the page, not drawn past it',
+     /splitTextToSize\(slateUpperSafe\(label\), 180\)/.test(fn),
+     'one doc.text() with no width is how a crew document loses its right edge');
+
+  ok('  ...and every line is drawn, not just the first',
+     /doc\.text\(slateHeadLines, 15,/.test(fn), fn.slice(-400));
+
+  ok('  ...with room made for the extra lines',
+     /y \+= 18 \+ Math\.max\(0, slateHeadLines\.length - 1\) \* 4\.5;/
+       .test(fn.replace(/\s*\n\s*/g, ' ')),
+     'without this the first scene row prints through the second header line');
+
+  ok('  ...and a short header still advances exactly as before',
+     /y \+= 18 \+/.test(fn) && !/y \+= 2[0-9];/.test(fn),
+     'every other report in both documents uses this same function');
+
+  // 180mm from x=15 ends at 195mm on a 210mm page, which is the margin the
+  // scene rows already use. Asserted as a number because the number is the
+  // whole fix.
+  ok('the width matches the margin the rest of the page uses',
+     /, 180\)/.test(fn), '15 + 180 = 195mm on a 210mm page');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
 process.exit(fail ? 1 : 0);
