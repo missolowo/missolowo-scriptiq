@@ -92,6 +92,92 @@ async function countRows(supabase, table, filter) {
   }
 }
 
+// ── The things that should always be zero ──
+//
+// Everything above this line is a row count read straight from a table.
+// These need two reads compared against each other, which countRows cannot
+// express — but the OUTPUT is still only a count, so the rule this file
+// lives by holds: no names, no addresses, no titles, no script content.
+//
+// Reading rows rather than counting them is a deliberate, bounded choice.
+// Slate has made 61 paid runs in its lifetime; a cap of 500 is far above
+// anything real and far below anything that could make this endpoint slow.
+// If that cap is ever reached, truncated says so rather than quietly
+// reporting a number that is too low — a monitor that under-reports when it
+// is overloaded is worse than no monitor.
+async function slateHealthSignals(supabase, windows) {
+  const out = { truncated: false };
+
+  const ids = async (table, select, build) => {
+    try {
+      let q = supabase.from(table).select(select).limit(500);
+      q = build ? build(q) : q;
+      const { data, error } = await q;
+      if (error || !Array.isArray(data)) return null;
+      if (data.length >= 500) out.truncated = true;
+      return data;
+    } catch (e) { return null; }
+  };
+
+  // 1. PAID FOR, NOTHING DELIVERED.
+  //
+  // A production with charged_at set is one a filmmaker was billed for. A
+  // breakdown row is the document they were billed FOR. Every production in
+  // the first set and not the second is somebody out of pocket.
+  //
+  // All breakdowns are read, not just this window's: a run can be charged
+  // just before midnight and saved just after, and counting that as a
+  // failure would cry wolf every night.
+  const charged = await ids('productions', 'production_id,created_at',
+    q => q.not('charged_at', 'is', null));
+  const stored = await ids('breakdowns', 'production_id');
+
+  if (charged && stored) {
+    const have = {};
+    stored.forEach(r => { if (r.production_id) have[r.production_id] = true; });
+    const missing = charged.filter(r => r.production_id && !have[r.production_id]);
+    const inWindow = (w) => missing.filter(
+      r => r.created_at && r.created_at >= windows[w]).length;
+    out.paid_without_document = {
+      today: inWindow('today'), week: inWindow('week'),
+      month: inWindow('month'), all_time: missing.length
+    };
+  } else {
+    out.paid_without_document = null;
+  }
+
+  // 2. A PASS THAT IS NOT RUNNING.
+  //
+  // storyday records why it gave up in slate_reading.story_days_skipped.
+  // An empty value means it ran. Anything else — http_401, a timeout, a
+  // refusal — means a breakdown went out without the one continuity key a
+  // wardrobe supervisor works from, and nothing on screen looked wrong.
+  //
+  // Counted by reason, because "31 runs skipped" and "31 runs skipped with
+  // http_401" are different problems: the first might be scripts that state
+  // their own story days, the second is ours.
+  const recent = await ids('breakdowns', 'production_elements,created_at',
+    q => q.gte('created_at', windows.month));
+
+  if (recent) {
+    const reasons = {};
+    let ran = 0, skipped = 0;
+    recent.forEach(r => {
+      const reading = r.production_elements && r.production_elements.slate_reading;
+      if (!reading) return;
+      const why = String(reading.story_days_skipped || '').trim();
+      if (!why) { ran++; return; }
+      skipped++;
+      reasons[why] = (reasons[why] || 0) + 1;
+    });
+    out.story_day = { month_ran: ran, month_skipped: skipped, reasons: reasons };
+  } else {
+    out.story_day = null;
+  }
+
+  return out;
+}
+
 exports.handler = async function (event) {
   const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
 
@@ -203,6 +289,32 @@ exports.handler = async function (event) {
     }
     out.completion_rate = rate(out);
     internal.completion_rate = rate(internal);
+
+    // ── Silent failures ──
+    //
+    // On 23 December 2026 four faults were found in one morning. Every one
+    // of them was silent, and every one was found by querying this database
+    // by hand on a day somebody happened to look:
+    //
+    //   - Credits charged for breakdowns that were never stored. 13 of 61
+    //     paid runs. Six of those in December alone.
+    //   - The Story Day pass returned 401 on 31 consecutive runs over four
+    //     weeks. It had never once worked in production.
+    //   - MailerLite blocked the account; the code kept calling it and every
+    //     failure path returned 200, so no welcome email went out and
+    //     nothing said so.
+    //   - support@missolowo.com had never been routed, while the product
+    //     printed it as the address to write to when a run failed.
+    //
+    // Not one of them raised anything. completion_rate above would have
+    // moved on the first, but a rate falling from 95 to 88 reads as noise
+    // until you already suspect something.
+    //
+    // These are counts of things that should be ZERO. A number here is not a
+    // trend to interpret; it is a filmmaker who paid for nothing, or a
+    // feature that is not running. That is the whole difference between a
+    // metric and an alarm.
+    out.silent_failures = await slateHealthSignals(supabase, windows);
 
     out.internal = internal;
     // Honest about its own blind spot: if we could not read the user list,
