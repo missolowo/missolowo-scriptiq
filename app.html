@@ -4467,6 +4467,45 @@
         // Derive it rather than ask: the answer is on the page, in the scene
         // above. The same reasoning as the flashback spans, which already
         // carry across scenes the script does not mark.
+
+        // ── A scene number welded onto the time of day ──
+        //
+        // The 14 December script extracts with its scene numbers running
+        // onto the end of the heading text, the same way "BACK TO PRESENT27"
+        // did. Seven scenes came back reading "DAY -14" and "CONTINUOUS 19".
+        //
+        // On a call sheet that prints as "DAY -14", which is not what a
+        // document from an international production looks like. But the
+        // worse harm is right below this comment: the test for CONTINUOUS is
+        // anchored, so "CONTINUOUS 19" does not match it. Those three scenes
+        // never inherited the time of day from the scene above them — and
+        // the unusable value became what the scenes AFTER them inherited
+        // instead. One number on one page, and the lighting plan for a run
+        // of scenes is wrong.
+        //
+        // Why not simply strip digits: across every breakdown ever made,
+        // exactly three time-of-day values contain a digit. Two are this
+        // fault. The third is "5 P.M.", which is a writer saying 5 P.M. So
+        // the number only goes when a known time-of-day word comes FIRST —
+        // "5 P.M." leads with its number and is left alone. A separator is
+        // required too, so nothing touches a value the writer ran together
+        // themselves.
+        (function () {
+          var W = 'DAY|DAYLIGHT|NIGHT|MORNING|AFTERNOON|EVENING|DAWN|DUSK'
+                + '|SUNSET|SUNRISE|SUNDOWN|MAGIC HOUR|CONTINUOUS|CONT\'?D?\\.?'
+                + '|MOMENTS? LATER|LATER|SAME TIME|SAME';
+          var runOn = new RegExp('^(' + W + ')[\\s\\-\u2013\u2014]+[0-9]+[A-Za-z]?$', 'i');
+          merged.scenes.forEach(function (s) {
+            var v = String(s.time_of_day == null ? '' : s.time_of_day).trim();
+            var m = v.match(runOn);
+            if (!m) return;
+            s.time_of_day = m[1];
+            // Kept so the change is auditable from the stored breakdown
+            // rather than only from this comment.
+            s.slate_time_renumbered = v;
+          });
+        })();
+
         (function () {
           var slateLastTime = null;
           merged.scenes.forEach(function (s) {

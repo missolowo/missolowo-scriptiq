@@ -908,6 +908,52 @@ console.log('\nBut only where the page actually says something');
      JSON.stringify(out.scenes.map(s => s.location)));
 }
 
+console.log('\nA scene number welded onto the time of day');
+{
+  // ── Why this is not a cosmetic fix ──
+  //
+  // The 14 December script extracted with its numbers running onto the
+  // heading, so seven scenes came back reading "DAY -14" and
+  // "CONTINUOUS 19". On a call sheet that prints as "DAY -14".
+  //
+  // The real harm is the CONTINUOUS inheritance right below it. That test is
+  // anchored, so "CONTINUOUS 19" does not match: those scenes never
+  // inherited the time of day from the scene above, AND the unusable value
+  // became what the scenes after them inherited instead. One number on one
+  // page, and a run of scenes is lit wrong.
+  // No page to match against here: this is about the model's own values, so
+  // the chunk records are cleared and scenes are read by position.
+  win.slateChunkHeads = null; win.slateChunkNumbers = null;
+  const out = merge([{ scenes: [
+    Object.assign(scene(1, 'Bar', ['ADA']), { time_of_day: 'NIGHT' }),
+    Object.assign(scene(2, 'Bar', ['ADA']), { time_of_day: 'CONTINUOUS 19' }),
+    Object.assign(scene(3, 'Bar', ['ADA']), { time_of_day: 'CONTINUOUS' }),
+    Object.assign(scene(4, 'Street', ['ADA']), { time_of_day: 'DAY -14' }),
+    Object.assign(scene(5, 'Office', ['ADA']), { time_of_day: '5 P.M.' })
+  ]}]);
+  const at = i => out.scenes[i] || {};
+  const tod = i => at(i).time_of_day;
+
+  ok('"DAY -14" becomes DAY', tod(3) === 'DAY', JSON.stringify(tod(3)));
+  ok('  ...and the original is kept for the record',
+     at(3).slate_time_renumbered === 'DAY -14',
+     'a silent rewrite of a filmmaker\u2019s own words is not auditable');
+
+  ok('"CONTINUOUS 19" inherits the night above it',
+     tod(1) === 'NIGHT', JSON.stringify(tod(1))
+     + ' — this is the scheduling harm, not the printing one');
+  ok('  ...and does not poison what the next scene inherits',
+     tod(2) === 'NIGHT', JSON.stringify(tod(2)));
+
+  ok('"5 P.M." is left exactly as the writer wrote it',
+     tod(4) === '5 P.M.', JSON.stringify(tod(4))
+     + ' — across every breakdown ever made this is the only digit-bearing '
+     + 'time of day that is real, and stripping digits would have destroyed it');
+  ok('  ...and is not marked as rewritten', !at(4).slate_time_renumbered);
+
+  ok('an ordinary NIGHT is untouched', tod(0) === 'NIGHT', JSON.stringify(tod(0)));
+}
+
 console.log('\nA transition the model skipped is flagged as one, by the merge itself');
 {
   // The note's split is only as good as the flag it reads, and the flag is
