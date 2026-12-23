@@ -84,4 +84,5 @@ console.log('  node tests/pagefurniture-browser.js  page numbers are not scene n
 console.log('  node tests/layout-browser.js   a PDF page is a layout, not a stream');
 console.log('  node tests/storyday-browser.js the one inference, run against a 401');
 console.log('  node tests/healthcheck-browser.js  the panel, run on a real failure');
+console.log('  node tests/firstrun-browser.js what a filmmaker meets the first time');
 process.exit(failed ? 1 : 0);

@@ -377,6 +377,17 @@
   .upload-panel { background: var(--ink-2); border: 1px solid var(--line-1); border-radius: var(--r-card); padding: var(--s-8); max-width: 640px; margin: var(--s-8) auto 0; }
   .lang-label { font-family: var(--font-data); font-size: var(--t-slug); letter-spacing: var(--t-eyebrow-tracking); text-transform: uppercase; color: var(--text-2); margin-bottom: var(--s-3); }
   .lang-row { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-8); }
+  .lang-row[hidden] { display: none; }
+  /* One quiet line where nineteen buttons used to be. It still says what
+     Slate will do, so nobody has to wonder whether it read their script
+     right — it just no longer asks before the script is even here. */
+  .lang-summary { display: flex; align-items: baseline; gap: var(--s-3); flex-wrap: wrap;
+                  margin: var(--s-5) 0 var(--s-6); font-size: var(--t-small); color: var(--text-2); }
+  .lang-summary-text strong { color: var(--paper); font-weight: 600; }
+  .lang-summary-toggle { background: none; border: none; padding: 0; cursor: pointer;
+                         color: var(--gold); font-size: var(--t-small); font-weight: 600;
+                         text-decoration: underline; text-underline-offset: 2px; }
+  .lang-summary-toggle:hover { color: var(--gold-bright); }
   .lang-chip { background: var(--ink-3); border: 1px solid var(--line-1); border-radius: var(--r-control); color: var(--text-2); font-size: var(--t-small); padding: var(--s-2) var(--s-4); cursor: pointer; }
   .lang-chip:hover { border-color: var(--line-2); color: var(--paper); }
   .lang-chip.active { background: var(--gold-tint); border-color: var(--gold); color: var(--gold-bright); font-weight: 600; }
@@ -509,8 +520,33 @@
       <h1 class="page-title">Production Workspace</h1>
       <div id="uploadState" style="display:none">
         <div class="upload-panel">
-          <div class="lang-label">Script Language</div>
-          <div class="lang-row" id="langRow">
+          <!-- ── The script comes first ──
+               This panel used to open with nineteen language chips above the
+               dropzone. Auto-detect was already selected, so the choice was
+               unnecessary — but a new filmmaker meeting a row of nineteen
+               buttons reads it as a form to fill in before they are allowed
+               to upload anything. 28 of 77 signups never created anything at
+               all, and this was the first thing all of them saw.
+               The languages are not clutter: Yorùbá, Igbo, Hausa and
+               Kiswahili are the reason Slate exists for this market and are
+               not going anywhere. They sit one line below, opened by anyone
+               who needs them, which is the small minority whose script
+               auto-detect gets wrong. -->
+          <div class="dropzone" id="dropzone">
+            <svg class="dropzone-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M24 6v24m0 0-8-8m8 8 8-8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M8 32v6a2 2 0 0 0 2 2h28a2 2 0 0 0 2-2v-6" stroke-linecap="round"/>
+            </svg>
+            <div class="dropzone-title">Drop your screenplay here</div>
+            <div class="dropzone-sub">or click to browse — PDF, DOCX or TXT</div>
+            <input type="file" id="scriptFileInput" accept=".pdf,.docx,.txt">
+          </div>
+          <div class="lang-summary" id="langSummary">
+            <span class="lang-summary-text">Script language: <strong id="langSummaryValue">Auto-detect</strong></span>
+            <button type="button" class="lang-summary-toggle" id="langToggle"
+                    aria-expanded="false" aria-controls="langRow">Change</button>
+          </div>
+          <div class="lang-row" id="langRow" hidden>
             <button class="lang-chip active" data-lang="auto">🔍 Auto-detect</button>
             <button class="lang-chip" data-lang="en">🇬🇧 English</button>
             <button class="lang-chip" data-lang="yo">🇳🇬 Yorùbá</button>
@@ -530,15 +566,6 @@
             <button class="lang-chip" data-lang="ko">🇰🇷 한국어</button>
             <button class="lang-chip" data-lang="ru">🇷🇺 Русский</button>
             <button class="lang-chip" data-lang="tr">🇹🇷 Türkçe</button>
-          </div>
-          <div class="dropzone" id="dropzone">
-            <svg class="dropzone-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5">
-              <path d="M24 6v24m0 0-8-8m8 8 8-8" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M8 32v6a2 2 0 0 0 2 2h28a2 2 0 0 0 2-2v-6" stroke-linecap="round"/>
-            </svg>
-            <div class="dropzone-title">Drop your screenplay here</div>
-            <div class="dropzone-sub">or click to browse — PDF, DOCX or TXT</div>
-            <input type="file" id="scriptFileInput" accept=".pdf,.docx,.txt">
           </div>
           <div class="file-selected" id="fileSelected" style="margin-top: var(--s-6)">
             <svg class="file-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -1319,13 +1346,52 @@
       var selectedLang = 'auto';
 
       var langRow = document.getElementById('langRow');
+      var langToggle = document.getElementById('langToggle');
+      var langSummaryValue = document.getElementById('langSummaryValue');
+
+      // The chips are folded away by default, so the summary line is now the
+      // only place a filmmaker can see which language Slate will read their
+      // script as. It has to stay true to the chips or it is worse than
+      // showing nothing.
+      function slateSyncLangSummary() {
+        if (!langRow || !langSummaryValue) return;
+        var active = langRow.querySelector('.lang-chip.active');
+        var label = active ? String(active.textContent || '').trim() : 'Auto-detect';
+        // The chip labels carry a flag emoji. The summary reads as a
+        // sentence, so the flag comes off and the name stays.
+        langSummaryValue.textContent =
+          label.replace(/^[^\p{L}]+/u, '').trim() || 'Auto-detect';
+      }
+
       if (langRow) {
         langRow.querySelectorAll('.lang-chip').forEach(function(chip) {
           chip.addEventListener('click', function() {
             langRow.querySelectorAll('.lang-chip').forEach(function(c) { c.classList.remove('active'); });
             chip.classList.add('active');
             selectedLang = chip.getAttribute('data-lang');
+            slateSyncLangSummary();
+            // Chosen, so the row has done its job and folds itself away
+            // again — the script is what this screen is for.
+            if (langToggle && langRow) {
+              langRow.hidden = true;
+              langToggle.setAttribute('aria-expanded', 'false');
+              langToggle.textContent = 'Change';
+            }
           });
+        });
+        slateSyncLangSummary();
+      }
+
+      if (langToggle && langRow) {
+        langToggle.addEventListener('click', function () {
+          var open = langRow.hidden;
+          langRow.hidden = !open;
+          langToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+          langToggle.textContent = open ? 'Close' : 'Change';
+          if (open) {
+            var first = langRow.querySelector('.lang-chip');
+            if (first) first.focus();
+          }
         });
       }
 
@@ -10301,20 +10367,54 @@
           '<div style="padding:22px 24px;background:var(--ink-2,#1B1D22)">'
           + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">'
           + '<div><div style="font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--gold,#D4A64A)">Welcome to Missolowo Slate</div>'
+          // ── What this panel is for ──
+          //
+          // It used to lead with "You have 3 free credits ready to use",
+          // explain what a credit buys, and link to the credit packs — all
+          // before the filmmaker had done anything. It was a price list
+          // standing where a first step should be. 28 of 77 signups never
+          // created a single production, and this is what greeted them.
+          //
+          // It now says what to do, in one line, in the order it happens.
+          // The credits are still named, because arriving with three free
+          // runs is good news — but they are a footnote to the instruction,
+          // not the headline. The link to buy more is gone: nobody who has
+          // not yet used the product needs to be sold more of it.
           + '<div style="font-family:var(--font-display);font-size:20px;color:var(--paper,#F4EFE6);margin-top:6px">'
-          + 'You have ' + credits + ' free credits ready to use.</div></div>'
+          // "above", not "below": this panel renders after the upload panel
+          // in the DOM, so the dropzone is above it on every width. The
+          // first draft said "below" and only rendering the page caught it.
+          // The order stays this way on purpose — on a phone the dropzone
+          // has to be the thing above the fold, not the greeting.
+          + 'Drop your screenplay in the box above to begin.</div></div>'
           + '<button id="wsWelcomeClose" aria-label="Dismiss" style="background:none;border:none;color:var(--text-3,#7D786E);font-size:20px;cursor:pointer;line-height:1">&times;</button>'
           + '</div>'
           + '<div style="color:var(--text-2,#B5AFA3);font-size:13px;margin-top:12px">'
-          + 'Each credit prepares one screenplay for production, and includes:</div>'
-          + '<div style="display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:10px;color:var(--paper,#F4EFE6);font-size:13px">'
-          + '<span><span style="color:var(--gold,#D4A64A)">\u2713</span> Script Breakdown</span>'
-          + '<span><span style="color:var(--gold,#D4A64A)">\u2713</span> Shooting Schedule</span>'
-          + '<span><span style="color:var(--gold,#D4A64A)">\u2713</span> Call Sheet</span>'
+          + 'PDF, DOCX or TXT. Slate reads it, then gives you three documents '
+          + 'in this order:</div>'
+          // No arrow between the steps. logistics-probe bans U+2192 across
+          // the file because the PDF font does not carry it and it printed
+          // as punctuation on a real call sheet. This is browser HTML and
+          // would have rendered fine, but the ban is worth more than the
+          // arrow: the next person to move this markup into an export path
+          // would have shipped the bug again. The numbers carry the order.
+          + '<div style="display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px;color:var(--paper,#F4EFE6);font-size:13px;align-items:center">'
+          + '<span><span style="color:var(--gold,#D4A64A);font-weight:600">1</span> Script Breakdown</span>'
+          + '<span><span style="color:var(--gold,#D4A64A);font-weight:600">2</span> Shooting Schedule</span>'
+          + '<span><span style="color:var(--gold,#D4A64A);font-weight:600">3</span> Call Sheet</span>'
           + '</div>'
           + '<div style="color:var(--text-2,#B5AFA3);font-size:13px;margin-top:14px">'
-          + 'When your free credits are used up, you can buy more at any time \u2014 '
-          + '<a href="#billing" style="color:var(--gold,#D4A64A);font-weight:600">see credit packs</a>.</div>'
+          + 'A feature-length screenplay takes a few minutes. You have '
+          // "one credit covers the screenplay" is checked, not assumed: only
+          // save.js charges, only for a breakdown, and only once per
+          // production_id. The schedule and the call sheet are free, and so
+          // is re-running the breakdown on a production already paid for.
+          // What is NOT free is uploading the same script again as a new
+          // production — so this does not say "revise as often as you like",
+          // which a filmmaker would fairly read as covering a re-upload.
+          + '<strong style="color:var(--paper,#F4EFE6)">' + credits + ' free credit'
+          + (credits === 1 ? '' : 's') + '</strong>, and one credit covers the whole '
+          + 'screenplay \u2014 the breakdown, the schedule and the call sheet together.</div>'
           + '<div style="color:var(--text-2,#B5AFA3);font-size:13px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line-1,#2E323A)">'
           + 'As one of our Founding Testers, your feedback is genuinely valuable. If something breaks, '
           + 'looks wrong, or could be better, use '
