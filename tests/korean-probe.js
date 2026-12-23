@@ -278,8 +278,12 @@ console.log('\nAnd the copy that actually reaches the report');
     // sandbox needs the helper that does it or the paste throws.
     '\n' + stmt('var SLATE_RETURN_RE') +
     '\n' + stmt('var SLATE_BACK_TO_LINE') +
+    '\n' + stmt('var SLATE_FLASHBACK_HEAD_RE') +
+    '\n' + block('function slateFlashbackInHeading') +
     '\n' + block('function slateTransitionPlace') +
     '\n' + block('function slateReturnInHeading') +
+    // Every branch of the scan now reads its type through this one helper.
+    '\n' + block('function slateTypeForHeading') +
     '\n' + block('function slateRowsIn') +
     '\n' + block('function slateEighthsFromRows') +
     '\n' + stmt('var SLATE_ROWS_PER_PAGE') +

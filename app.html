@@ -1915,6 +1915,52 @@
         return SLATE_RETURN_RE.test(String(line || '')) ? 'RETURN' : null;
       }
 
+      // ── Does this heading OPEN a flashback? ──
+      //
+      // Only the Script Health Check asks this, and only to count. The
+      // breakdown does not: the page scan reads a flashback from a bracketed
+      // annotation alone, and typing one from loose heading text would let
+      // the page OPEN a span, which is the one thing the return-reading
+      // asymmetry above exists to prevent.
+      //
+      // It cannot be slateSceneTypeFrom. That function reads the inside of
+      // brackets, and handed a whole heading it answers "DREAM" to
+      // "INT. DREAM HOUSE - DAY" and hands back "INT. MEMORY LANE CAFE -
+      // DAY" as though the line were its own type. Counting with it would
+      // warn a filmmaker about flashbacks in a film that has none.
+      //
+      // So: the word, and only at the end of the line, after a dash or an
+      // opening bracket. "INT. CAR - NIGHT - FLASHBACK" counts.
+      // "INT. FLASHBACK BAR - NIGHT" is a bar.
+      var SLATE_FLASHBACK_HEAD_RE =
+        /(?:^|[-–—(])\s*(?:IN\s+)?FLASH\s?BACKS?\b[\s):.,\-–—]*$/i;
+
+      function slateFlashbackInHeading(line) {
+        return SLATE_FLASHBACK_HEAD_RE.test(String(line || '')) ? 'FLASHBACK' : null;
+      }
+
+      // ── One reading of a scene type, for every branch of the scan ──
+      //
+      // slateSceneMarksIn has four places where it records a scene, one per
+      // script layout. Reading a return out of the heading was added to ONE
+      // of them, so a script that writes "BACK TO SCENE:" was read if its
+      // numbers sat in a particular place on the page and missed in every
+      // other layout. The regexes were right; three branches never called
+      // them. The bug was the duplication, so the fix is to stop duplicating.
+      //
+      // bracketText is the inside of a trailing (...) — the only input
+      // slateSceneTypeFrom is safe on, and the only one allowed to produce a
+      // FLASHBACK. Everything read out of loose line text can only ever be a
+      // RETURN, which closes a span and never opens one.
+      function slateTypeForHeading(bracketText, lineText, headText) {
+        var t = bracketText ? slateSceneTypeFrom(bracketText) : null;
+        if (t) return t;
+        var a = String(lineText || ''), b = String(headText || '');
+        return slateReturnInHeading(a) || slateReturnInHeading(b)
+          || (slateTransitionPlace(a) === null && slateTransitionPlace(b) === null
+                ? null : 'RETURN');
+      }
+
       // ── A transition line is not a place, though it often names one ──
       //
       // Handed a heading that reads only "BACK TO SCENE:", slateParseHeading
@@ -2459,7 +2505,9 @@
           var nb = slateNextNonBlank(raw, i + 1);
           var m = slateLoneSceneNumber(raw[i], nb.text);
           if (m) {
-            var note = slateSceneTypeFrom(m.note);
+            // nb.text is the line under the number, which is where a
+            // standalone "BACK TO SCENE:" sits in this layout.
+            var note = slateTypeForHeading(m.note, nb.text, raw[i]);
             if (nb.index < raw.length && headStart.test(nb.text)) {
               out.push({ number: m.number, type: note, at: i,
                          head: slateHeadTextAt(raw, i, nb.index) }); i = nb.index; continue;
@@ -2482,7 +2530,16 @@
           if (mh) {
             var mhp = raw[i].match(/\(([^)]*)\)[ \t]*$/);
             out.push({ number: mh.number,
-                       type: mhp ? slateSceneTypeFrom(mhp[1]) : slateSceneTypeFrom(mh.text),
+                       // mh.text with no brackets keeps going to
+                       // slateSceneTypeFrom, as it always has. See the note
+                       // on slateFlashbackInHeading: that is a whole heading
+                       // reaching a reader built for bracket contents, and it
+                       // mistypes a location called "Dream House". Left as it
+                       // is on purpose — changing it moves scene types on
+                       // every margin-numbered script, which is its own job.
+                       type: mhp ? slateSceneTypeFrom(mhp[1])
+                                 : (slateSceneTypeFrom(mh.text)
+                                    || slateTypeForHeading(null, raw[i], mh.text)),
                        at: i, head: mh.text });
             inSeq = /MONTAGE|SERIES OF/i.test(mh.text);
             continue;
@@ -2539,12 +2596,10 @@
             // the heading, then a whole line that is nothing but "back to
             // <somewhere>". The last is what catches "BACK TO DESERT SCENE:",
             // which no phrase list would ever hold.
+            var plainHead = slateHeadTextAt(raw, i, i);
             out.push({ number: wn ? slateCleanSceneNumber(wn[1] || wn[2]) : null,
-                       type: (hp ? slateSceneTypeFrom(hp[1]) : null)
-                             || slateReturnInHeading(raw[i])
-                             || (slateTransitionPlace(raw[i]) === null
-                                   ? null : 'RETURN'), at: i,
-                       head: slateHeadTextAt(raw, i, i) });
+                       type: slateTypeForHeading(hp ? hp[1] : null, raw[i], plainHead),
+                       at: i, head: plainHead });
           }
         }
         // Each scene runs from its own heading to the next one. Measured here
@@ -10041,6 +10096,58 @@
               + (variantPairs.length > 1 ? '  (and ' + (variantPairs.length - 1) + ' more)' : '')
               + '. Review before export.' });
         }
+        // ── A flashback that never comes back ──
+        //
+        // The panel scored the 14 December script 100, green, "Ready to
+        // break down", with no findings at all. It was not wrong by its own
+        // lights: every heading was read and every scene numbered. The
+        // script was fine. What went wrong was downstream — the flashback
+        // opened at scene 4 and ran to the end of the film, and that
+        // document told a 1st AD the whole picture needed period costume.
+        //
+        // So the panel had nothing to say about the one thing that mattered.
+        // This is the check it was missing, and it asks the narrowest
+        // question that still catches it: are there flashbacks, and does the
+        // script ever come back?
+        //
+        // Both answers come from slateSceneMarksIn — the SAME reader the
+        // breakdown uses. A second reader here would be a new way for the
+        // panel and the document to disagree, which this file has been
+        // burned by twice already.
+        //
+        // It stays quiet in the two innocent cases: a script with no
+        // flashbacks at all, and a script whose returns we can see. It fires
+        // when flashbacks open and nothing closes them — which is either a
+        // film that genuinely ends mid-flashback, or a film whose returns we
+        // could not read. We cannot tell which from here, so the wording
+        // says what to check rather than asserting which it is.
+        try {
+          var slateMarks = slateSceneMarksIn(text) || [];
+          var slateFlashbacks = 0, slateReturns = 0;
+          slateMarks.forEach(function (m) {
+            var h = String(m.head || '');
+            // The mark's own type covers the bracketed form and the returns
+            // the scan now reads. The heading text covers an unbracketed
+            // "- FLASHBACK", which the scan deliberately does not type.
+            if (m.type === 'RETURN') { slateReturns++; return; }
+            if (m.type === 'FLASHBACK' || slateFlashbackInHeading(h)) slateFlashbacks++;
+          });
+          if (slateFlashbacks > 0 && slateReturns === 0) {
+            findings.push({
+              level: 'high',
+              title: slateFlashbacks + ' flashback'
+                + (slateFlashbacks > 1 ? 's' : '') + ' with no return to the present',
+              detail: 'Your script marks ' + (slateFlashbacks > 1 ? 'these as flashbacks' : 'this as a flashback')
+                + ' but we did not find anywhere it comes back. Everything after '
+                + (slateFlashbacks > 1 ? 'the first one' : 'it')
+                + ' will be treated as part of the flashback — which changes '
+                + 'costume, hair and makeup for every scene that follows. If '
+                + 'your script does come back, check how that line is written '
+                + 'before you schedule.'
+            });
+          }
+        } catch (e) {}
+
         // Score — weighted so well-formed scripts land green
         var score = 100;
         findings.forEach(function (f) {

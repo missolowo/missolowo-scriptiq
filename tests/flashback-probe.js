@@ -56,6 +56,25 @@ function stmt(needle) {
 const retIn = new Function(stmt('var SLATE_RETURN_RE')
   + '\n' + block('function slateReturnInHeading')
   + '; return slateReturnInHeading;')();
+// The whole scan, so a layout can be tested end to end rather than one
+// regex at a time. Testing the regexes alone is exactly how three of the
+// four branches stayed broken for a day.
+const marksIn = new Function('window', 'console',
+  ['var SLATE_HEAD =', 'var SLATE_NUM  =', 'var SLATE_CONTD_RE', 'var SLATE_SCENE_MARKER',
+   'var SLATE_NUM_ONLY_SRC', 'var slateHeadingSrc', 'var SLATE_SEQUENCE',
+   'var SLATE_ROWS_PER_PAGE', 'var SLATE_CHARS_PER_ROW', 'var SLATE_RETURN_RE',
+   'var SLATE_BACK_TO_LINE', 'var SLATE_FLASHBACK_HEAD_RE'].map(stmt).join('\n') + '\n'
+  + ['function slateCleanSceneNumber', 'function slateLoneSceneNumber',
+     'function slateNextNonBlank', 'function slateMarginNumberedHeading',
+     'function slateNumberedSequenceHeading', 'function slateHeadTextAt',
+     'function slateMontageBeat', 'function slateEndsSequence',
+     'function slateSceneTypeFrom', 'function slateReturnInHeading',
+     'function slateTransitionPlace', 'function slateFlashbackInHeading',
+     'function slateTypeForHeading', 'function slateRowsIn',
+     'function slateEighthsFromRows', 'function slateSceneNumbersIn',
+     'function slateIsNotTitle', 'function slateSceneMarksIn'].map(block).join('\n')
+  + '; return slateSceneMarksIn;')({}, { warn() {}, error() {}, log() {} });
+
 const place = new Function(stmt('var SLATE_BACK_TO_LINE')
   + '\n' + block('function slateTransitionPlace')
   + '; return slateTransitionPlace;')();
@@ -136,15 +155,78 @@ console.log('\nThe bracketed form still wins where a writer used it');
      typeFrom('MAIN HOUSE') === null);
 }
 
-console.log('\nIt is wired into the heading scan, not merely defined');
+console.log('\nEVERY branch of the scan reads a type the same way');
 {
-  ok('the heading push reads it',
-     /type:\s*\(hp \? slateSceneTypeFrom\(hp\[1\]\) : null\)\s*\|\|\s*slateReturnInHeading\(raw\[i\]\)/
-       .test(APP.replace(/\s*\n\s*/g, ' ')),
+  // ── The assertion that was missing, and the bug it would have caught ──
+  //
+  // slateSceneMarksIn records a scene in four places, one per script
+  // layout. Reading a return out of the heading was added to ONE of them.
+  // The regexes were right and the unit tests passed, and a script that
+  // writes "BACK TO SCENE:" was still read in one layout and missed in
+  // three, because three branches never called them. Nothing here was
+  // testing that they did.
+  //
+  // So this no longer checks for a particular line of code. It checks the
+  // property: inside slateSceneMarksIn, no branch reads a type any way but
+  // through the shared helper (or slateSceneTypeFrom on bracket text, which
+  // is the one safe direct use). Add a fifth branch that forgets, and this
+  // fails.
+  const fnStart = APP.indexOf('function slateSceneMarksIn');
+  let depth = 0, fnEnd = fnStart;
+  for (let j = APP.indexOf('{', fnStart); j < APP.length; j++) {
+    if (APP[j] === '{') depth++;
+    else if (APP[j] === '}') { depth--; if (!depth) { fnEnd = j + 1; break; } }
+  }
+  const scan = APP.slice(fnStart, fnEnd);
+  const flat = scan.replace(/\s*\n\s*/g, ' ');
+
+  const pushes = (scan.match(/out\.push\(/g) || []).length;
+  ok('the scan still has the four branches this covers',
+     pushes === 4, pushes + ' out.push sites found, expected 4 — '
+     + 'if a branch was added or removed, check it reads its type the same way');
+
+  // Three of the four branches can carry a return (the fourth is reached
+  // only for a montage beat). Each must reach the shared reader — directly
+  // or through a variable assigned from it in the same branch.
+  const calls = (scan.match(/slateTypeForHeading\(/g) || []).length;
+  ok('  the shared reader is called in every branch that can carry a return',
+     calls >= 3, 'only ' + calls + ' call(s) to slateTypeForHeading in the scan');
+
+  ok('  no branch calls the loose readers directly any more',
+     !/slateReturnInHeading\(raw\[i\]\)/.test(scan)
+     && !/slateTransitionPlace\(raw\[i\]\)/.test(scan),
+     'a direct call is a branch that can drift out of step with the others');
+
+  ok('the shared reader exists and takes bracket text first',
+     /function slateTypeForHeading\(bracketText, lineText, headText\)/.test(APP),
      'defining the helper and not calling it is how this silently stays broken');
   ok('  ...with the bracketed annotation taking precedence',
-     APP.indexOf('slateSceneTypeFrom(hp[1])') < APP.indexOf('slateReturnInHeading(raw[i])'),
+     /var t = bracketText \? slateSceneTypeFrom\(bracketText\) : null; if \(t\) return t;/
+       .test(APP.replace(/\s*\n\s*/g, ' ')),
      'a writer who bracketed it meant it');
+  ok('  ...and loose text can still only ever say RETURN',
+     !/slateReturnInHeading[^;]*FLASHBACK/.test(APP)
+     && /\? null : 'RETURN'\);/.test(APP.replace(/\s*\n\s*/g, ' ')),
+     'the asymmetry is the whole licence for reading unbracketed text');
+}
+
+console.log('\nA return is read in every script layout, not just one');
+{
+  // Each of these is a real way a screenplay places its scene numbers. The
+  // return is the same sentence in all of them; only the layout differs.
+  // Three of these four were silently missing it.
+  const layouts = {
+    'number on its own line': 'SCENE 11\nINT. BAR - NIGHT - FLASHBACK\nAction.\n\nSCENE 12\nBACK TO SCENE:\nAction.\n',
+    'number inline':          'SCENE 11\nINT. BAR - NIGHT - FLASHBACK\nAction.\n\nSCENE 12  BACK TO SCENE:\nAction.\n',
+    'shooting-script margin': '11   INT. BAR - NIGHT - FLASHBACK   11\nAction.\n\n12   BACK TO SCENE:   12\nAction.\n'
+  };
+  Object.keys(layouts).forEach(function (label) {
+    const ms = marksIn(layouts[label]);
+    const rets = ms.filter(m => m.type === 'RETURN').length;
+    ok('  ' + label, rets === 1,
+       rets + ' returns read from ' + ms.length + ' marks — '
+       + JSON.stringify(ms.map(m => [m.number, m.type])));
+  });
 }
 
 console.log('\nA recorded RETURN still closes the span');
@@ -239,17 +321,19 @@ console.log('\nA transition line is not a place — the locations that run shipp
 
 console.log('\nThe whole-line reader closes a span too');
 {
-  ok('it is wired into the heading scan',
-     /\|\| \(slateTransitionPlace\(raw\[i\]\) === null \? null : 'RETURN'\)/
-       .test(APP.replace(/\s*\n\s*/g, ' ')),
+  // These used to assert the one inline call site. That call site is gone:
+  // every branch now goes through slateTypeForHeading, which is asserted
+  // above, and the layouts are exercised end to end rather than by matching
+  // a line of source. What remains here is the behaviour itself.
+  ok('"BACK TO DESERT SCENE:" closes a span',
+     marksIn('11   INT. BAR - NIGHT - FLASHBACK   11\nAction.\n\n'
+           + '12   BACK TO DESERT SCENE:   12\nAction.\n')
+       .filter(m => m.type === 'RETURN').length === 1,
      'scene 67 of that script is a 22-scene false flashback without this');
-  ok('  ...after both of the plainer readings',
-     APP.indexOf('slateReturnInHeading(raw[i])')
-       < APP.indexOf("slateTransitionPlace(raw[i]) === null"),
-     'a bracket, then a phrase, then a bare line — in that order');
-  ok('  ...and it can still only ever say RETURN',
-     !/slateTransitionPlace\(raw\[i\]\)[^;]*'FLASHBACK'/.test(APP),
-     'the asymmetry is the whole licence for reading unbracketed text');
+  ok('  ...and a real bar does not',
+     marksIn('11   INT. BACK TO BACK BAR - NIGHT   11\nAction.\n')
+       .every(m => m.type !== 'RETURN'),
+     'the INT./EXT. anchor is what keeps this safe');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed\n');

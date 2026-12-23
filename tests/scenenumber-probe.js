@@ -78,6 +78,9 @@ const HEAD = [
   // "BACK TO PRESENT" written into the heading itself.
   stmt('var SLATE_RETURN_RE'),
   stmt('var SLATE_BACK_TO_LINE'),
+  stmt('var SLATE_FLASHBACK_HEAD_RE'),
+  block('function slateFlashbackInHeading'),
+  block('function slateTypeForHeading'),
   block('function slateTransitionPlace'),
   block('function slateReturnInHeading'),
   block('function slateRowsIn'),
