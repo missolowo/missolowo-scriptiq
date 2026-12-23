@@ -220,5 +220,56 @@ console.log('\nThe balance on screen follows the balance that was charged');
      'the real element is mCredits, drawn by renderAccount');
 }
 
+console.log('\nThe optimistic number is drawn the same way as the real one');
+{
+  // ── The half-fix ──
+  //
+  // There are TWO functions that move the credit count on screen, and when
+  // the invented-element bug was fixed, only one of them was. The fix was
+  // aimed at the symptom Elizabeth reported — a balance that stayed stale
+  // until she reloaded — and that symptom belongs to slateApplyCreditBalance,
+  // which carries the server's figure. updateCreditsAfterRun writes the
+  // optimistic decrement a moment earlier and had the identical fault,
+  // against the identical three ids that do not exist.
+  //
+  // It survived because it is almost always invisible: the server's number
+  // lands a moment later and redraws the page correctly, so the optimistic
+  // write failing silently looks like nothing at all. It would have shown
+  // itself the first time a save was slow — exactly when a filmmaker is
+  // watching the number hardest.
+  //
+  // Found by a merge conflict, not by a test. Hence this one.
+  const fn = block('function updateCreditsAfterRun');
+
+  ok('the optimistic decrement is written to storage',
+     /localStorage\.setItem\('scriptiq_user'/.test(fn));
+
+  ok('  ...then the page is redrawn from it, not written to directly',
+     /window\.renderAccount\(\)/.test(fn),
+     'the sibling of the bug fixed on 23 December, in the function next to it');
+
+  ok('  ...guarded the same way',
+     /typeof window\.renderAccount === 'function'/.test(fn));
+
+  ok('it does not write to elements that do not exist',
+     !/sidebarCredits|creditsNum|navCreditsCount/.test(codeOnly(fn)),
+     'codeOnly, because the comment names the three ids to explain them');
+
+  // The pair, asserted together. Either one drifting back to direct writes
+  // puts the two counts on screen out of step with each other, which is
+  // worse than either being wrong alone.
+  //
+  // Counted inside the two function bodies, not across app.html. The first
+  // version of this assertion counted renderAccount() page-wide, where it
+  // appears several times for unrelated reasons, so it passed against the
+  // broken code it was written to catch. An assertion that cannot fail is
+  // worse than no assertion, because it reads like cover.
+  const both = [block('function updateCreditsAfterRun'),
+                block('function slateApplyCreditBalance')];
+  ok('both functions draw the balance through the same one place',
+     both.every(b => /window\.renderAccount\(\)/.test(b)),
+     'one number, one renderer; two renderers is two numbers waiting to differ');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
 process.exit(fail ? 1 : 0);

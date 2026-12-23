@@ -5158,16 +5158,23 @@
         try {
           user.credits_remaining = Math.max(0, (user.credits_remaining || 0) - 1);
           localStorage.setItem('scriptiq_user', JSON.stringify(user));
-          ['sidebarCredits', 'creditsNum', 'navCreditsCount'].forEach(function(id) {
-            var el = document.getElementById(id);
-            if (el) el.textContent = user.credits_remaining;
-          });
+          // Same reason as slateApplyCreditBalance below: sidebarCredits,
+          // creditsNum and navCreditsCount are not elements on this page and
+          // never have been. This had the identical fault and was missed when
+          // the other one was fixed, because the fix was aimed at the symptom
+          // Elizabeth reported — a stale balance after a run — and this
+          // function writes the OPTIMISTIC number, which the server's figure
+          // overwrites a moment later. So it was wrong in a way that was
+          // almost always invisible, and would have shown itself the first
+          // time a save was slow.
+          if (typeof window.renderAccount === 'function') window.renderAccount();
         } catch (e) {}
       }
 
       // The balance the SERVER reports after charging, which is the only one
-      // that is true. Written to the same three places the optimistic
-      // decrement touches, so the two cannot disagree on screen.
+      // that is true. It and the optimistic decrement above both write the
+      // number to storage and then let renderAccount draw it, so the two
+      // cannot disagree on screen.
       function slateApplyCreditBalance(n) {
         if (typeof n !== 'number') return;
         try {
