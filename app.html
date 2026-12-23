@@ -4291,6 +4291,11 @@
               // restored scene group under a set nobody lights.
               location: slateReturnTo === null ? parsed.location : slateReturnTo,
               set: slateReturnTo === null ? (parsed.set || '') : '',
+              // A transition line is a scene in the writer's numbering with
+              // no action of its own. The restored-scene note uses this to
+              // stop telling the filmmaker to check it against their pages:
+              // there is nothing on the page to check it against.
+              slate_transition_only: slateReturnTo !== null,
               time_of_day: parsed.time_of_day,
               description: '',
               cast: [], props: [], costume: [], equipment: [], stunts: [],
@@ -4326,7 +4331,9 @@
               if (!made) continue;
               slateOrdered.push(made);
               slateOrderedMatch.push(slateHeadCursor);
-              slateRestored.push({ number: made.scene_number, head: slateAllHeads[slateHeadCursor] });
+              slateRestored.push({ number: made.scene_number,
+                                   head: slateAllHeads[slateHeadCursor],
+                                   transition: !!made.slate_transition_only });
             }
           };
           for (var so = 0; so < merged.scenes.length; so++) {
@@ -5243,9 +5250,57 @@
       // "Some scenes may be incomplete" is a sentence nobody can act on;
       // "scene 3A came from your script" is one a production manager
       // checks against the page in ten seconds.
+      // ── Why this note counts two things, not one ──
+      //
+      // On 14 December it told a filmmaker "15 scenes here were read from
+      // your script, not from the breakdown. Check them against your pages
+      // before you schedule." Ten of those fifteen were transition lines —
+      // "BACK TO SCENE:" — which the writer numbered and which carry no
+      // action of their own. There was nothing on the page to check them
+      // against. Only five were scenes the model actually missed.
+      //
+      // A warning that is wrong two times in three is a warning filmmakers
+      // learn to scroll past, and this note is the one thing standing
+      // between a thin breakdown and a shoot day. So the count that leads is
+      // the count that needs acting on, and the transitions are named after
+      // it as what they are.
       function slateRestoredNote(restored) {
-        var list = (restored || []);
-        if (!list.length) return null;
+        var all = (restored || []);
+        if (!all.length) return null;
+
+        var trans = all.filter(function (m) { return m.transition; });
+        var list = all.filter(function (m) { return !m.transition; });
+
+        var nameOne = function (m) {
+          if (m.number) return 'scene ' + m.number;
+          var h = String(m.head || '').replace(/\s+/g, ' ').trim();
+          return h ? '\u201c' + h.slice(0, 44) + '\u201d' : 'one heading';
+        };
+        var transShown = trans.slice(0, 6).map(nameOne).join(', ')
+          + (trans.length > 6 ? ' and ' + (trans.length - 6) + ' more' : '');
+        var transOne = trans.length === 1;
+        var transSentence = trans.length
+          ? ' <strong>' + trans.length + ' transition line'
+            + (transOne ? '' : 's') + '</strong> (' + transShown + ') '
+            + (transOne ? 'was' : 'were') + ' also numbered by your script and '
+            + (transOne ? 'is' : 'are') + ' in the list, but a line like '
+            + '\u201cBACK TO SCENE\u201d carries no action of its own, so there is '
+            + 'nothing there to break down.'
+          : '';
+
+        // Nothing the model actually missed — only the writer's own
+        // transition lines. That is not a warning, it is an explanation,
+        // and it must not be dressed as one.
+        if (!list.length) {
+          return '<strong>' + trans.length + ' transition line'
+            + (transOne ? '' : 's') + ' in the list</strong>: ' + transShown
+            + '. Your script numbers ' + (transOne ? 'it' : 'them')
+            + ', so ' + (transOne ? 'it is' : 'they are') + ' kept with '
+            + (transOne ? 'its' : 'their') + ' number, but a line like '
+            + '\u201cBACK TO SCENE\u201d carries no action of its own and has no '
+            + 'cast or elements to break down. Nothing to check.';
+        }
+
         var named = list.map(function (m) {
           if (m.number) return 'scene ' + m.number;
           var head = String(m.head || '').replace(/\s+/g, ' ').trim();
@@ -5267,14 +5322,21 @@
           + ' in the list with ' + (one ? 'its' : 'their') + ' number, page and '
           + 'location where your script names one, but no cast or elements '
           + 'came back for ' + (one ? 'it' : 'them') + '. Check '
-          + (one ? 'it' : 'them') + ' against your pages before you schedule.';
+          + (one ? 'it' : 'them') + ' against your pages before you schedule.'
+          + transSentence;
       }
 
       function slateRestoredNoteHtml(restored) {
         var note = slateRestoredNote(restored);
         if (!note) return '';
+        // Amber is a warning, and a warning is a claim that something needs
+        // doing. When every restored row is one of the writer's own
+        // transition lines there is nothing to do, and the note says so — so
+        // it must not also be shouting in the colour that means otherwise.
+        var actionable = (restored || []).some(function (m) { return !m.transition; });
+        var c = actionable ? 'var(--warn,#C97E3D)' : 'var(--text-2,#B5AFA3)';
         return '<div style="margin-top:10px;padding:10px 14px;border-radius:6px;font-size:12px;'
-          + 'line-height:1.5;border:1px solid var(--warn,#C97E3D);color:var(--warn,#C97E3D)">'
+          + 'line-height:1.5;border:1px solid ' + c + ';color:' + c + '">'
           + note + '</div>';
       }
 
