@@ -6,3 +6,8 @@ node_modules/
 # pins exact versions in package.json instead, and tracking a lockfile
 # would switch Netlify from `npm install` to the stricter `npm ci`.
 package-lock.json
+
+# Screenshots taken while checking a page render. They belong in the
+# conversation, not in the product.
+first-run-*.png
+RELEASE-1.md
