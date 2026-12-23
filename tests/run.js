@@ -47,6 +47,7 @@ const PROBES = [
   'health-signals',    // the counts that should be zero, and were not
   'flashback-probe',   // a flashback ends where the script says it ends
   'subscribe-probe',   // the signup-to-MailerLite hook, and its isolation
+  'seo-probe',         // what search engines may see, and what the homepage must never say
   'scope-probe',       // a function exists only where it is declared, not where a probe pastes it
   'model-probe',       // which model reads the script is one setting, and every call obeys it
   'subscribe-run'      // that hook, actually run against a failing provider
@@ -86,4 +87,5 @@ console.log('  node tests/layout-browser.js   a PDF page is a layout, not a stre
 console.log('  node tests/storyday-browser.js the one inference, run against a 401');
 console.log('  node tests/healthcheck-browser.js  the panel, run on a real failure');
 console.log('  node tests/firstrun-browser.js what a filmmaker meets the first time');
+console.log('  node tests/notfound-browser.js a dead link lands somewhere that looks like Slate');
 process.exit(failed ? 1 : 0);

@@ -4,6 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Missolowo Slate — Production Workspace</title>
+
+<!-- The Workspace needs an account, so there is nothing here for a search
+     result to show, and a thin sign-in page competing with the homepage for
+     the same searches helps nobody. sitemap.xml has said this in a comment
+     since November; this is the line that actually enforces it.
+     follow, not nofollow: the links out of here go to our own pages.
+     NOT paired with a Disallow in robots.txt — a disallowed page cannot be
+     crawled, so the crawler never reads this tag and the bare URL can still
+     surface. Allow plus noindex is the pair that works. -->
+<meta name="robots" content="noindex, follow">
+
 <link rel="stylesheet" href="tokens.css">
 
 <!-- Google Analytics 4 — the SAME property as index.html.
