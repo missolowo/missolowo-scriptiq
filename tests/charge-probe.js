@@ -45,6 +45,19 @@ const fs = require('fs');
 const ROOT = __p.resolve(__dirname, '..');
 const SAVE = fs.readFileSync(__p.join(ROOT, 'netlify', 'functions', 'save.js'), 'utf8');
 const BD   = fs.readFileSync(__p.join(ROOT, 'netlify', 'functions', 'breakdown.js'), 'utf8');
+// app.html too: the credit a filmmaker SEES is as much a part of this as
+// the one the server takes.
+const APP  = fs.readFileSync(__p.join(ROOT, 'app.html'), 'utf8');
+function block(name) {
+  const s = APP.indexOf(name);
+  if (s < 0) { console.error('NOT FOUND: ' + name); process.exit(1); }
+  let d = 0;
+  for (let j = APP.indexOf('{', s); j < APP.length; j++) {
+    if (APP[j] === '{') d++;
+    else if (APP[j] === '}') { d--; if (!d) return APP.slice(s, j + 1); }
+  }
+  return '';
+}
 
 let pass = 0, fail = 0;
 const ok = (n, c, x) => c ? (pass++, console.log('  PASS  ' + n))
@@ -161,6 +174,50 @@ console.log('\nA schedule or call sheet save never charges');
   ok('the balance is reported only for a breakdown save',
      /kind === 'breakdown' && creditsAfter !== null/.test(SAVE),
      'a number on a schedule save invites a reader to think it charged');
+}
+
+console.log('\nThe balance on screen follows the balance that was charged');
+{
+  // ── A function that succeeded at doing nothing ──
+  //
+  // slateApplyCreditBalance was written to push the server's balance onto
+  // the page after a breakdown saves. It wrote to three elements:
+  // sidebarCredits, creditsNum and navCreditsCount. None of them exist.
+  //
+  // Nothing failed. getElementById returned null three times, the loop ran
+  // to completion, and the function reported success. The balance was right
+  // in storage and stale on screen until the filmmaker reloaded — which is
+  // the worst shape a credit count can take, because a stale number looks
+  // exactly like not having been charged.
+  //
+  // renderAccount is the one place that draws the balance, in the drawer
+  // and the phone bar together, and it reads the storage this function has
+  // just written. Verified in a browser: with renderAccount called, the
+  // count moves 3 -> 2 -> 0; the three invented ids are absent from the
+  // page entirely.
+  const fn = block('function slateApplyCreditBalance');
+
+  ok('the balance is written to storage first',
+     /localStorage\.setItem\('scriptiq_user'/.test(fn));
+  ok('  ...then the page is redrawn from it',
+     /window\.renderAccount\(\)/.test(fn),
+     'storage without a redraw is a number only a reload can reveal');
+  ok('  ...guarded, because this runs before some pages finish wiring',
+     /typeof window\.renderAccount === 'function'/.test(fn));
+
+  // codeOnly, because the comment above the fix names the three ids in
+  // order to explain them — the same trap this file hit in November when a
+  // probe failed on its own prose.
+  ok('it no longer writes to elements that do not exist',
+     !/sidebarCredits|creditsNum|navCreditsCount/.test(codeOnly(fn)),
+     'none of those ids are in app.html; writing to them failed silently');
+
+  // The ids are asserted absent from the WHOLE page, not just this
+  // function: if one were ever added, the old approach would start half
+  // working and the bug would come back wearing a disguise.
+  ok('  ...and no such element has appeared since',
+     !/id="(sidebarCredits|creditsNum|navCreditsCount)"/.test(APP),
+     'the real element is mCredits, drawn by renderAccount');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed\n');

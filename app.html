@@ -3625,6 +3625,16 @@
           };
         }).filter(function (g) {
           // One scene on its own has nothing to agree with.
+          //
+          // This filter is right and stays. What it used to do silently is
+          // the problem: Report 1 tells a filmmaker scene 5 is on story day
+          // 2, the schedule prints SD 2 beside it, and then story day 2 is
+          // simply absent here with nothing to explain the difference. Two
+          // documents disagreeing is how a reader stops trusting both.
+          //
+          // slateContinuitySingles below names them instead. Listing them
+          // as rows would be the wrong fix — a continuity row with nothing
+          // to match is noise in the one report that must not have any.
           return g.scenes.length > 1;
         }).sort(function (a, b) {
           // Numeric story days in story order; anything the writer named in
@@ -3635,6 +3645,58 @@
           if (an !== bn) return an - bn;
           return String(a.story_day).localeCompare(String(b.story_day));
         });
+      }
+
+      // ── The story days Report 5 leaves out, and why ──
+      //
+      // A story day with one scene cannot be a continuity group: there is
+      // nothing for that scene to match. But the scene is placed, it says
+      // so in Report 1 and on the schedule, and a filmmaker comparing the
+      // two deserves better than silence.
+      //
+      // Returns [{ story_day, scene_number }] in the same order Report 5
+      // sorts its groups, so the sentence reads in story order.
+      function slateContinuitySingles(scenes) {
+        var map = {}, order = [];
+        (scenes || []).forEach(function (s) {
+          var sd = slateStoryDay(s && s.story_day);
+          if (!sd) return;
+          if (!map[sd]) { map[sd] = []; order.push(sd); }
+          map[sd].push(s);
+        });
+        return order.filter(function (sd) { return map[sd].length === 1; })
+          .map(function (sd) {
+            var s = map[sd][0];
+            return {
+              story_day: sd,
+              // The number the writer gave it, which is what every other
+              // report shows. An unnumbered scene prints a dash there, so
+              // it prints one here too rather than inventing an index.
+              scene_number: (s && s.scene_number) ? String(s.scene_number) : '\u2014'
+            };
+          })
+          .sort(function (a, b) {
+            var an = /^\d+$/.test(a.story_day) ? Number(a.story_day) : Infinity;
+            var bn = /^\d+$/.test(b.story_day) ? Number(b.story_day) : Infinity;
+            if (an !== bn) return an - bn;
+            return String(a.story_day).localeCompare(String(b.story_day));
+          });
+      }
+
+      // One sentence, used by the page and the PDF so the two cannot drift.
+      function slateContinuitySinglesNote(scenes) {
+        var singles = slateContinuitySingles(scenes);
+        if (!singles.length) return '';
+        var one = singles.length === 1;
+        var list = singles.map(function (x) {
+          return 'story day ' + x.story_day + ' (scene ' + x.scene_number + ')';
+        });
+        var joined = list.length === 1 ? list[0]
+          : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+        return 'Not listed here: ' + joined + ', because '
+          + (one ? 'it has' : 'they each have')
+          + ' one scene and a single scene has nothing to match against. '
+          + (one ? 'It is' : 'They are') + ' still in the breakdown and on the schedule.';
       }
 
       // ── What each department has to bring, for a given set of scenes ──
@@ -3661,7 +3723,23 @@
         ['Set Dressing',   'set_dressing'],
         ['Costume',        'costume'],
         ['Hair & Makeup',  'makeup_hair'],
-        ['Camera & Grip',  'equipment'],
+        // ── "Equipment", not "Camera & Grip" ──
+        //
+        // The breakdown field is called equipment, and the model fills it
+        // with whatever the scene describes as equipment. On THE WEAVER'S
+        // DAUGHTER that was a floor loom and a weaving loom — correct
+        // English, and nothing to do with a camera.
+        //
+        // Printed under "Camera & Grip" on a schedule, that tells a grip to
+        // bring a loom. The label was making a claim about the department
+        // responsible that the data never supported.
+        //
+        // Report 1 of the breakdown already calls this EQUIPMENT. Using the
+        // same word here means the two documents agree and neither one
+        // guesses who carries it. Naming the right department needs the
+        // breakdown to tell equipment apart from film equipment, which it
+        // does not do today and is its own piece of work.
+        ['Equipment',      'equipment'],
         ['Stunts',         'stunts'],
         ['Action Vehicles','vehicles'],
         ['Animals',        'animals'],
@@ -5088,10 +5166,24 @@
             u.credits_remaining = n;
             localStorage.setItem('scriptiq_user', JSON.stringify(u));
           }
-          ['sidebarCredits', 'creditsNum', 'navCreditsCount'].forEach(function(id) {
-            var el = document.getElementById(id);
-            if (el) el.textContent = n;
-          });
+          // ── Why this calls renderAccount instead of writing to the page ──
+          //
+          // The first version of this wrote the number straight into three
+          // elements: sidebarCredits, creditsNum and navCreditsCount. None
+          // of those exist. They were invented rather than looked up, and
+          // nothing failed — getElementById simply returned null three
+          // times and the function reported success.
+          //
+          // So the balance was correct in storage and stale on screen until
+          // the filmmaker reloaded, which is the single worst shape for a
+          // credit count to be in: it looks like you have not been charged.
+          //
+          // renderAccount is the one place that draws the balance, in the
+          // drawer and in the phone bar together, and it reads from the
+          // storage we have just written. Calling it means the two can
+          // never disagree, and a future change to how credits are shown
+          // needs no change here.
+          if (typeof window.renderAccount === 'function') window.renderAccount();
         } catch (e) {}
       }
 
@@ -5258,10 +5350,65 @@
         return { groups: groups, pairs: pairs };
       }
 
-      function slateCastReviewHtml(characters) {
+      // ── A name that is in the cast AND in the background ──
+      //
+      // On THE WEAVER'S DAUGHTER scene 4 came back with "Neighbours" in the
+      // cast list and "Neighbours watching from their doorways" in the
+      // background. Cast numbers drive the Cast Release Schedule and the
+      // Day Out of Days, so "Neighbours" was given a number and two
+      // contracted days. Background extras are not contracted cast, and a
+      // production manager budgeting from that Day Out of Days is costing
+      // days for people who should not be on it.
+      //
+      // Three runs of the same script put the same scene together three
+      // different ways: once with the neighbours only in the background,
+      // once with them in both, once with the weavers promoted and the
+      // neighbours not. Scene 2 went from one cast member to four the same
+      // way. The model is not consistent about where crowd people belong.
+      //
+      // WHY THIS FLAGS RATHER THAN FIXES. background is free text, not a
+      // list, so removing the overlap means substring-hunting a sentence —
+      // and "Aduke's neighbours watching" contains "Aduke". Silently
+      // demoting a real performer to fix an invented one, on the document
+      // that decides who gets contracted, is far worse than the fault. A
+      // wrong flag costs a glance; a wrong deletion costs an actor.
+      function slateCastInBackground(scenes) {
+        var found = {}, order = [];
+        (scenes || []).forEach(function (s) {
+          var bg = String((s && s.background) || '');
+          if (!bg) return;
+          var names = (s && s.cast) || [];
+          if (!names.length) return;
+          var no = (s && s.scene_number) ? String(s.scene_number) : '\u2014';
+          names.forEach(function (raw) {
+            var name = String(raw || '').trim();
+            if (!name) return;
+            // Whole word, case-insensitive, so "Ada" does not match inside
+            // "Adaeze". A trailing apostrophe-s still counts as the name.
+            var re = new RegExp('(^|[^A-Za-z\u00C0-\u024F])'
+              + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+              + '(?:\u2019s|\'s)?($|[^A-Za-z\u00C0-\u024F])', 'i');
+            if (!re.test(bg)) return;
+            if (!found[name]) { found[name] = []; order.push(name); }
+            if (found[name].indexOf(no) < 0) found[name].push(no);
+          });
+        });
+        return order.map(function (n) { return { character: n, scenes: found[n] }; });
+      }
+
+      function slateCastReviewHtml(characters, scenes) {
         var r = slateCastReview(characters);
-        if (!r) return '';
+        var overlaps = slateCastInBackground(scenes);
+        if (!r && !overlaps.length) return '';
+        r = r || { groups: [], pairs: [] };
         var bits = [];
+        overlaps.forEach(function (o) {
+          var one = o.scenes.length === 1;
+          bits.push('<strong>' + o.character + '</strong> is in the cast and in the background '
+            + 'of scene' + (one ? ' ' : 's ') + o.scenes.join(', ')
+            + '. A cast number means a Day Out of Days row and a contracted day, '
+            + 'so check which one your script meant before anyone is booked.');
+        });
         r.pairs.forEach(function (p) {
           bits.push('<strong>' + p.shorter + '</strong> (' + p.shortTotal + ' scene'
             + (p.shortTotal === 1 ? '' : 's') + ') and <strong>' + p.longer + '</strong> ('
@@ -5570,7 +5717,7 @@
           }).join('') + '</div>';
         // Under the report rather than above it: a reader meets the numbers
         // first and the explanation when they need it.
-        html += slateCastReviewHtml(chars);
+        html += slateCastReviewHtml(chars, data.scenes);
         html += slateRestoredNoteHtml(data.slate_restored);
         html += slateNumberingNoteHtml(data.scenes);
         html += '<div style="font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--gold,#D4A64A);margin:28px 0 12px">Report 3 — Locations</div>';
@@ -5642,6 +5789,17 @@
                     + ' Worth a check before wardrobe plans around them. Scenes Slate could not '
                     + 'place are left out rather than guessed.</span>'
                   : '')
+              // A story day with one scene is not a continuity group, so it
+              // is not a row here — but it IS in Report 1 and on the
+              // schedule, and leaving the difference unexplained is how a
+              // reader decides one of the two documents is wrong.
+              + (function () {
+                  var note = slateContinuitySinglesNote(scenes);
+                  return note
+                    ? '<br><span style="color:var(--text-3,#7D786E)">'
+                      + slateEscapeHtml(note) + '</span>'
+                    : '';
+                })()
               + '</div>';
             html += slateCont.map(function (g) {
               var split = g.split
@@ -8385,6 +8543,14 @@
                   + 'the narrative.')
               + ' Worth a check before wardrobe plans around them. Scenes Slate could not place '
               + 'are left out rather than guessed.', 15, 175);
+          }
+          // Same sentence as the page, from the same function, so the
+          // document a filmmaker prints and the screen they read cannot
+          // tell them different things.
+          var slatePdfSingles = slateContinuitySinglesNote(scenes);
+          if (slatePdfSingles) {
+            pdf.gap(3);
+            pdf.annotation(slatePdfSingles, 15, 175);
           }
           pdf.gap(4);
 
