@@ -17,7 +17,7 @@ const http = require('http');
 
 const ROOT = path.resolve(__dirname, '..');
 const PORT = Number(process.env.PORT || 8787);
-const PAGES = ['app.html', 'index.html', 'reset.html', 'privacy.html'];
+const PAGES = ['app.html', 'index.html', 'reset.html', 'privacy.html', '404.html'];
 
 const TYPES = {
   '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',

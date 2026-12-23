@@ -8,6 +8,10 @@ node_modules/
 package-lock.json
 
 # Screenshots taken while checking a page render. They belong in the
-# conversation, not in the product.
+# conversation, not in the product. The first rule here was added after a
+# 169KB PNG went in with a `git add -A`; the second was added the same day,
+# after the next one did. Browser tests write their frames as tests/out-*,
+# so the pattern covers the ones not yet written.
 first-run-*.png
+tests/out-*.png
 RELEASE-1.md

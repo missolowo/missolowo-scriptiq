@@ -312,5 +312,57 @@ console.log('\nA story day that outlives the page still says which day it is');
      'any other place would be guessing where the page ended');
 }
 
+console.log('\nThe story days Report 5 leaves out are named, not hidden');
+{
+  // ── Two documents that disagreed ──
+  //
+  // On THE WEAVER'S DAUGHTER, Report 1 placed scene 5 on story day 2 and
+  // the schedule printed SD 2 beside it. Report 5 listed story day 1 and
+  // stopped. Nothing explained the difference.
+  //
+  // The filter causing it is correct and stays: a story day with one scene
+  // is not a continuity group, because a single scene has nothing to match
+  // against. Listing it as a row would be the wrong fix — a continuity row
+  // with nothing to check is noise in the one report that must not have
+  // any. What was wrong was the silence.
+  const note = new Function(block('function slateStoryDay') + '\n'
+    + block('function slateContinuitySingles') + '\n'
+    + block('function slateContinuitySinglesNote')
+    + '; return slateContinuitySinglesNote;')();
+  const sc = (n, sd) => ({ scene_number: String(n), scene_index: n, story_day: sd });
+
+  const weavers = note([sc(1,'1'), sc(2,'1'), sc(3,'1'), sc('3A','1'), sc(5,'2')]);
+  ok('the day that was dropped is named', /story day 2 \(scene 5\)/.test(weavers), weavers);
+  ok('  ...with the reason, in words a filmmaker can act on',
+     /nothing to match against/.test(weavers), weavers);
+  ok('  ...and says where it DOES appear',
+     /still in the breakdown and on the schedule/.test(weavers),
+     'otherwise it reads as a scene that went missing');
+
+  const two = note([sc(1,'1'), sc(2,'1'), sc(5,'2'), sc(6,'3')]);
+  ok('two of them read as plural', /they each have one scene/.test(two), two);
+  ok('  ...joined with "and", not a trailing comma',
+     /story day 2 \(scene 5\) and story day 3 \(scene 6\)/.test(two), two);
+
+  ok('nothing is said when there is nothing to say',
+     note([sc(1,'1'), sc(2,'1')]) === '', 'a note about an empty set is noise');
+  ok('  ...nor when no scene has a story day at all',
+     note([sc(1,null), sc(2,null)]) === '');
+
+  // The page and the PDF must say the same thing. They are different
+  // renderers and this file has been burned before by two of them
+  // deciding separately what the truth is.
+  const flat = APP.replace(/\s*\n\s*/g, ' ');
+  ok('the page builds the sentence from the shared function',
+     /slateContinuitySinglesNote\(scenes\)/.test(flat));
+  ok('  ...and so does the PDF',
+     (flat.match(/slateContinuitySinglesNote\(scenes\)/g) || []).length >= 2,
+     'one renderer carrying the note and the other not is the disagreement again');
+
+  ok('the single-scene filter itself is untouched',
+     /return g\.scenes\.length > 1;/.test(APP),
+     'the filter was right; only the silence was wrong');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
 process.exit(fail ? 1 : 0);

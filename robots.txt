@@ -1,8 +1,14 @@
 # Missolowo Slate
 #
-# Everything on the public site is open to crawlers. The Workspace needs
-# an account, so there is nothing to index behind it, and the Netlify
-# functions are an API rather than pages.
+# Everything on the public site is open to crawlers. The Netlify functions
+# are an API rather than pages.
+#
+# app.html and reset.html must NOT be indexed, and they are kept out by a
+# robots meta tag in each page, not by a Disallow here. That is deliberate.
+# A path disallowed in this file cannot be fetched, so a crawler never reads
+# the noindex inside it, and the bare URL can still appear in results with no
+# description. Allow plus noindex is the pair that removes a page; disallow
+# plus noindex is the pair that does not. Do not add them here.
 
 User-agent: *
 Allow: /

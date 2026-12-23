@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found — Missolowo Slate</title>
+
+<!-- A not-found page must not be indexed. It is also served with a real
+     404 status (see the catch-all in netlify.toml), which is the part that
+     actually matters: before this page existed every unknown path answered
+     200 with the homepage, and a search engine reads that as a soft 404 —
+     an endless supply of URLs that duplicate the homepage. -->
+<meta name="robots" content="noindex, follow">
+
+<link rel="icon" type="image/svg+xml" href="/slate-mark-gold.svg">
+<link rel="apple-touch-icon" href="/slate-mark-gold-512.png">
+
+<link rel="stylesheet" href="/tokens.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,600&family=Inter:wght@400;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+
+<!-- Google Analytics 4 — the SAME property as the other pages, and the same
+     preview guard. A 404 that reported nothing would hide exactly the thing
+     worth knowing: which links are landing here. -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-G1F83JSDLX"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  var siqIsPreview = /deploy-preview|--/.test(location.hostname) || location.hostname === 'localhost';
+  if (!siqIsPreview) {
+    gtag('js', new Date());
+    gtag('config', 'G-G1F83JSDLX');
+  }
+</script>
+
+<style>
+  /* All values from tokens.css. Nothing hardcoded. */
+  *, *::before, *::after { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--ink-0);
+    color: var(--paper);
+    font-family: var(--font-text);
+    font-size: 16px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .shell { width: min(720px, 100% - 32px); margin-inline: auto; }
+
+  /* ── Masthead ── */
+  .top { border-bottom: 1px solid var(--line-1); padding: 20px 0; }
+  .top__inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .top__brand {
+    font-family: var(--font-display);
+    font-size: 18px;
+    color: var(--paper);
+    text-decoration: none;
+    letter-spacing: 0.01em;
+  }
+  .top__back { font-size: 14px; color: var(--text-2); text-decoration: none; }
+  .top__back:hover { color: var(--paper); }
+
+  /* ── Body ── */
+  main { padding: 64px 0 80px; }
+
+  .code {
+    font-family: var(--font-data);
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    color: var(--gold);
+    margin: 0 0 12px;
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-size: clamp(28px, 5vw, 40px);
+    line-height: 1.15;
+    margin: 0 0 16px;
+    font-weight: 600;
+  }
+
+  .lede { font-size: 17px; color: var(--text-2); margin: 0 0 32px; max-width: 54ch; }
+
+  .links { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
+  .links li { border-top: 1px solid var(--line-1); }
+  .links li:last-child { border-bottom: 1px solid var(--line-1); }
+  .links a {
+    display: block;
+    padding: 16px 0;
+    color: var(--paper);
+    text-decoration: none;
+    font-size: 16px;
+  }
+  .links a:hover { color: var(--gold); }
+  .links span { display: block; font-size: 14px; color: var(--text-3); margin-top: 2px; }
+
+  /* ── Footer ── */
+  .foot { border-top: 1px solid var(--line-1); padding: 24px 0; margin-top: 24px; }
+  .foot p { margin: 0; font-size: 13px; color: var(--text-3); }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="shell top__inner">
+    <a class="top__brand" href="/">Missolowo Slate</a>
+    <a class="top__back" href="/">&larr; Back</a>
+  </div>
+</header>
+
+<main class="shell">
+
+  <p class="code">404</p>
+
+  <h1>There&rsquo;s nothing at this address.</h1>
+
+  <p class="lede">The link may be old, or there may be a typo in it. Nothing has gone wrong with your account or your work &mdash; this is just a page that isn&rsquo;t here.</p>
+
+  <ul class="links">
+    <li>
+      <a href="/">Missolowo Slate
+        <span>What it does, and what it costs</span>
+      </a>
+    </li>
+    <li>
+      <a href="/app.html">Open the Workspace
+        <span>Sign in and run a breakdown</span>
+      </a>
+    </li>
+    <li>
+      <a href="/docs/sample-script-breakdown.pdf">See a real scene breakdown
+        <span>A finished document, no account needed</span>
+      </a>
+    </li>
+  </ul>
+
+</main>
+
+<footer class="foot">
+  <div class="shell">
+    <p>Missolowo Slate</p>
+    <p>&copy; 2026 &middot; Built by a filmmaker. Built for filmmakers.</p>
+  </div>
+</footer>
+
+</body>
+</html>

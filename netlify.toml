@@ -23,7 +23,21 @@
   status = 200
   force = false
 
+# Anything that is not a real file is not a page. It answers 404 and shows
+# 404.html.
+#
+# This used to be `to = "/index.html"` with `status = 200`, which is the
+# single-page-app pattern: it exists so that a path-routed app can deep-link
+# to /dashboard and still boot. Slate has no path routing — the only history
+# call in the codebase is a replaceState that keeps location.pathname and
+# appends #billing — so the rule was serving the homepage, with a 200, at
+# every URL anyone mistyped. A search engine reads a 200 that carries
+# homepage content as a soft 404: an unlimited supply of URLs that duplicate
+# the homepage and spend crawl budget on pages that do not exist.
+#
+# If Slate ever gains real path-based routes, this goes back to 200 and the
+# routes are listed above it, not below.
 [[redirects]]
   from = "/*"
-  to = "/index.html"
-  status = 200
+  to = "/404.html"
+  status = 404
