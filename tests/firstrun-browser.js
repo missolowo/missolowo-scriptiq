@@ -8,10 +8,11 @@
 // and stopped before running it. (A further 7 started and were charged with
 // nothing to show for it — that was the credit fault, not this.)
 //
-// Nothing was broken. The workspace opened with nineteen language chips
-// above the dropzone, with Auto-detect already selected, so the choice was
-// unnecessary and unavoidable-looking at the same time: a row of nineteen
-// buttons reads as a form to fill in before you are allowed to upload. The
+// Nothing was broken. The workspace opened with eighteen languages and an
+// auto-detect above the dropzone, with Auto-detect already selected, so the
+// choice was unnecessary and unavoidable-looking at the same time: a row of
+// nineteen buttons reads as a form to fill in before you are allowed to
+// upload. The
 // welcome panel underneath led with how many credits you had and where to
 // buy more, before you had done anything at all.
 //
@@ -80,7 +81,7 @@ const asNewUser = async (p) => p.evaluate(() => {
        m.withinFirstScreen, 'top ' + m.top + 'px — the one action this page exists for');
     ok('  ...and comes before the language row in the document',
        m.dropzoneBeforeLangRow,
-       'nineteen chips above the dropzone is what 28 people saw before leaving');
+       'a row of nineteen buttons above the dropzone is what 28 people saw before leaving');
     ok('  ...with the chips folded away by default',
        m.rowHidden === true, JSON.stringify(m.rowHidden));
     ok('  ...and one quiet line in their place',
@@ -146,8 +147,11 @@ const asNewUser = async (p) => p.evaluate(() => {
       });
 
       ok('it is shown to a new filmmaker', w.shown, w.text.slice(0, 80));
+      // "script", not "screenplay": the plainer word, and the one people
+       // actually use on set. The instruction has to be the easiest sentence
+       // on the screen to read.
       ok('it opens with the first step',
-         /Drop your screenplay in the box above to begin/.test(w.text), w.text.slice(0, 120));
+         /Drop your script in the box above to begin/.test(w.text), w.text.slice(0, 120));
       ok('  ...and that direction is true of the layout',
          w.belowDropzone,
          'the panel renders below the dropzone, so it must not say "below"');
@@ -159,7 +163,7 @@ const asNewUser = async (p) => p.evaluate(() => {
          'the PDF font does not carry it and this markup may be reused');
 
       ok('the credits are a footnote, not the headline',
-         w.text.indexOf('free credit') > w.text.indexOf('Drop your screenplay'),
+         w.text.indexOf('free credit') > w.text.indexOf('Drop your script'),
          'leading with the price before anyone has used it is what this replaced');
       ok('  ...and nobody is sold more before using any',
          w.html.indexOf('#billing') < 0 && !/credit packs/i.test(w.text),

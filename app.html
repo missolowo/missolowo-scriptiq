@@ -378,7 +378,8 @@
   .lang-label { font-family: var(--font-data); font-size: var(--t-slug); letter-spacing: var(--t-eyebrow-tracking); text-transform: uppercase; color: var(--text-2); margin-bottom: var(--s-3); }
   .lang-row { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-8); }
   .lang-row[hidden] { display: none; }
-  /* One quiet line where nineteen buttons used to be. It still says what
+  /* One quiet line where eighteen languages and an auto-detect used to be.
+     It still says what
      Slate will do, so nobody has to wonder whether it read their script
      right — it just no longer asks before the script is even here. */
   .lang-summary { display: flex; align-items: baseline; gap: var(--s-3); flex-wrap: wrap;
@@ -521,11 +522,11 @@
       <div id="uploadState" style="display:none">
         <div class="upload-panel">
           <!-- ── The script comes first ──
-               This panel used to open with nineteen language chips above the
-               dropzone. Auto-detect was already selected, so the choice was
-               unnecessary — but a new filmmaker meeting a row of nineteen
-               buttons reads it as a form to fill in before they are allowed
-               to upload anything. 28 of 77 signups never created anything at
+               This panel used to open with eighteen languages and an
+               auto-detect above the dropzone. Auto-detect was already
+               selected, so the choice was unnecessary — but a new filmmaker
+               meeting a row of nineteen buttons reads it as a form to fill
+               in before they are allowed to upload anything. 28 of 77 signups never created anything at
                all, and this was the first thing all of them saw.
                The languages are not clutter: Yorùbá, Igbo, Hausa and
                Kiswahili are the reason Slate exists for this market and are
@@ -537,7 +538,7 @@
               <path d="M24 6v24m0 0-8-8m8 8 8-8" stroke-linecap="round" stroke-linejoin="round"/>
               <path d="M8 32v6a2 2 0 0 0 2 2h28a2 2 0 0 0 2-2v-6" stroke-linecap="round"/>
             </svg>
-            <div class="dropzone-title">Drop your screenplay here</div>
+            <div class="dropzone-title">Drop your script here</div>
             <div class="dropzone-sub">or click to browse — PDF, DOCX or TXT</div>
             <input type="file" id="scriptFileInput" accept=".pdf,.docx,.txt">
           </div>
@@ -10386,7 +10387,7 @@
           // first draft said "below" and only rendering the page caught it.
           // The order stays this way on purpose — on a phone the dropzone
           // has to be the thing above the fold, not the greeting.
-          + 'Drop your screenplay in the box above to begin.</div></div>'
+          + 'Drop your script in the box above to begin.</div></div>'
           + '<button id="wsWelcomeClose" aria-label="Dismiss" style="background:none;border:none;color:var(--text-3,#7D786E);font-size:20px;cursor:pointer;line-height:1">&times;</button>'
           + '</div>'
           + '<div style="color:var(--text-2,#B5AFA3);font-size:13px;margin-top:12px">'
