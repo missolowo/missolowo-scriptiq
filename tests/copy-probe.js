@@ -78,7 +78,9 @@ console.log('\nA failure gives them a way forward that costs them nothing');
 
   const timeout = withId('This section took too long. Please try a shorter script section.');
   ok('a timeout says nothing was charged', /nothing has been charged/i.test(timeout));
-  ok('  ...gives somewhere to write to', /support@missolowo\.com/.test(timeout));
+  // hello@, not support@: see "An address we print is an address that
+  // answers" below. support@ has never been routed.
+  ok('  ...gives somewhere to write to', /hello@missolowo\.com/.test(timeout));
   ok('  ...gives a reference that finds the run in our logs',
      /reference 3F9AC2D1/.test(timeout), timeout);
   ok('  ...and says outright that we do not want their screenplay',
@@ -88,7 +90,7 @@ console.log('\nA failure gives them a way forward that costs them nothing');
   const bare = noId('took too long');
   ok('no production id -> no broken sentence, no "undefined"',
      !/undefined|reference\s*$|reference\s+and/i.test(bare), bare);
-  ok('  ...and it still tells them where to write', /support@missolowo\.com/.test(bare));
+  ok('  ...and it still tells them where to write', /hello@missolowo\.com/.test(bare));
 }
 
 // ══════════════════════════════════════════════
@@ -144,6 +146,51 @@ console.log('\nEvery failure tells them about their money');
      /nothing has been charged/i.test(msg('Too many requests. Please try again in an hour.')));
   ok('an unrecognised failure still says nothing was charged',
      /nothing has been charged/i.test(msg('Something we have not seen before.')));
+}
+
+console.log('\nAn address we print is an address that answers');
+{
+  // ── The address that went nowhere ──
+  //
+  // The timeout error told filmmakers to write to support@missolowo.com.
+  // That address has never been routed. Searching every message ever
+  // delivered to the domain found around two hundred at hello@ and not one
+  // at support@, and a test sent to it on 23 December 2026 neither arrived
+  // nor bounced: mail to it is accepted and then falls silent.
+  //
+  // It is hard to think of a worse place for it. That message fires when a
+  // filmmaker's breakdown has just failed — the moment they are most likely
+  // to write in. Everyone who did as the product said wrote into a void,
+  // got no answer, and had nothing to tell them the address was dead.
+  //
+  // This is not a spelling rule. Printing an address is a promise that
+  // somebody is on the other end, and it is the easiest promise in the
+  // product to break by accident, because support@ is the word anyone would
+  // reach for. hello@ is what the homepage, the privacy page and the data
+  // deletion promise all use, and it is the one that answers.
+  const LIVE = 'hello@missolowo.com';
+  const pages = { 'app.html': APP_SAID, 'index.html': INDEX_SAID };
+  ['privacy.html', 'reset.html'].forEach(function (f) {
+    try { pages[f] = stripComments(fs.readFileSync(__p.join(ROOT, f), 'utf8')); }
+    catch (e) {}
+  });
+
+  Object.keys(pages).forEach(function (f) {
+    const addrs = (pages[f].match(/[A-Za-z0-9._%+-]+@missolowo\.com/g) || []);
+    const wrong = addrs.filter(a => a.toLowerCase() !== LIVE);
+    ok(f + ' shows only an address that receives mail',
+       wrong.length === 0,
+       'found ' + JSON.stringify([...new Set(wrong)])
+       + ' — only ' + LIVE + ' is routed; the others are accepted and dropped');
+  });
+
+  ok('the timeout message still points somewhere real',
+     /took too long to process[\s\S]{0,200}hello@missolowo\.com/.test(APP_SAID),
+     'the one place this was wrong is the one place it hurt most');
+
+  ok('  ...and still does not ask for the screenplay',
+     /do not need to send your screenplay/.test(APP_SAID),
+     'the older promise on the same line, kept');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
