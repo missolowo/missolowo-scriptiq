@@ -7805,8 +7805,33 @@
           doc.setTextColor.apply(doc, SLATE_MUTED);
           doc.setFontSize(8);
           doc.setFont(slateBodyFont, 'bold');
-          doc.text(slateUpperSafe(label), 15, y + 6);
-          y += 18;
+          // ── A header that runs off the page tells the crew nothing ──
+          //
+          // This was one doc.text() at x=15 with no width, and jsPDF draws
+          // whatever it is given straight past the paper edge. Most headers
+          // are short ("Report 1 — Scene Breakdown") so it never showed.
+          //
+          // The schedule's day header is not short. It carries the day, the
+          // date, every location, the page count and now the story days:
+          //
+          //   DAY 02 OF 02 · WEDNESDAY, 1 JULY 2026 · ADUKE'S WORKSHOP ·
+          //   OJA TUNTUN MARKET · ADUKE'S COMPOUND · 1 0/8 PAGES · STORY D
+          //
+          // cut off mid-word at the margin, on a document a 1st AD prints
+          // and carries. The story days are the part that fell off, which is
+          // the part this release exists to compute.
+          //
+          // It only appeared today because story days were never populated
+          // before — every run returned 401, so the suffix was always empty
+          // and the line always fitted. Fixing the 401 made a latent layout
+          // fault visible on the first real schedule.
+          //
+          // 180mm from x=15 leaves the same right margin the scene rows use.
+          var slateHeadLines = doc.splitTextToSize(slateUpperSafe(label), 180);
+          doc.text(slateHeadLines, 15, y + 6);
+          // Each extra line needs its own room, or the first row of the day
+          // prints through the second line of its own header.
+          y += 18 + Math.max(0, slateHeadLines.length - 1) * 4.5;
         }
 
         // Scene numeral — PM-approved hierarchy: 15pt bold gold, widened zone
