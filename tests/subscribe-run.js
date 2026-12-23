@@ -80,8 +80,8 @@ function freshHandler() {
   // ══════════════════════════════════════════════════
   console.log('\nWith no MailerLite key configured');
   {
-    delete process.env.MAILERLITE_API_KEY;
-    delete process.env.MAILERLITE_SIGNUP_GROUP_ID;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.RESEND_SEGMENT_ID;
     global.__profile = { full_name: 'Ada Obi', created_at: ACCOUNT_CREATED };
     global.fetch = () => { throw new Error('fetch must not be called'); };
 
@@ -95,8 +95,8 @@ function freshHandler() {
   console.log('\nWith a key, and MailerLite accepting');
   let sentBody = null;
   {
-    process.env.MAILERLITE_API_KEY = 'test-key-not-real';
-    process.env.MAILERLITE_SIGNUP_GROUP_ID = '204401524726564840';
+    process.env.RESEND_API_KEY = 'test-key-not-real';
+    delete process.env.RESEND_SEGMENT_ID;   // the optional half, off here
     global.__profile = { full_name: 'Ada Obi', created_at: ACCOUNT_CREATED };
     global.fetch = (url, opts) => {
       sentBody = { url: url, headers: opts.headers, body: JSON.parse(opts.body) };
@@ -108,7 +108,7 @@ function freshHandler() {
     ok('  ...and reports it sent', JSON.parse(res.body).sent === true, res.body);
 
     ok('it called the MailerLite subscribers endpoint',
-       sentBody.url === 'https://connect.mailerlite.com/api/subscribers', sentBody.url);
+       sentBody.url === 'https://api.resend.com/emails', sentBody.url);
     ok('the key went in the Authorization header',
        sentBody.headers.Authorization === 'Bearer test-key-not-real');
 
@@ -116,27 +116,50 @@ function freshHandler() {
       .split('\n').join('\n  '));
 
     ok('THE EMAIL IS THE TOKEN HOLDER, not the one in the request body',
-       sentBody.body.email === 'test@example.com',
-       sentBody.body.email + ' — the request asked for attacker@example.com');
+       Array.isArray(sentBody.body.to) && sentBody.body.to.length === 1
+       && sentBody.body.to[0] === 'test@example.com',
+       JSON.stringify(sentBody.body.to)
+       + ' \u2014 the request asked for attacker@example.com');
     // The stored profile here is "Ada Obi" and the request body asks for
     // "Someone Else". Neither the address nor the name may come from the
     // request; the name comes from the profile, as its first name.
-    ok('  ...and the name is not the one in the request body either',
-       sentBody.body.fields.name === 'Ada', sentBody.body.fields.name
-       + ' — from the stored profile "Ada Obi", not the request\'s "Someone Else"');
-    ok('the group is the one configured',
-       sentBody.body.groups[0] === '204401524726564840',
-       JSON.stringify(sentBody.body.groups));
-    ok('the notice version is recorded',
-       sentBody.body.fields.signup_notice_version === 'v1-2026-11-17',
-       sentBody.body.fields.signup_notice_version);
-    ok('subscribed_at is the ACCOUNT time, in MailerLite format',
-       sentBody.body.subscribed_at === '2026-11-07 14:18:00',
-       sentBody.body.subscribed_at);
-    ok('  ...with no T and no Z, which MailerLite rejects',
-       !/[TZ]/.test(sentBody.body.subscribed_at), sentBody.body.subscribed_at);
-    ok('the signup IP is recorded',
-       sentBody.body.ip_address === '102.89.23.7', sentBody.body.ip_address);
+    ok('  ...greeted by their first name, not their whole name',
+       /^Hi Ada,/.test(sentBody.body.text), sentBody.body.text.slice(0, 40));
+    ok('  ...from the address that actually receives mail',
+       sentBody.body.from === 'Missolowo Slate <hello@missolowo.com>',
+       sentBody.body.from + ' \u2014 support@ has never been routed');
+    ok('  ...and a reply goes there too',
+       sentBody.body.reply_to === 'hello@missolowo.com', sentBody.body.reply_to);
+
+    // The email is in the repository now, so these are assertions about
+    // content rather than about a dashboard nobody could see.
+    ok('  ...telling them the first step, not the price',
+       /drop a script into the box/i.test(sentBody.body.text),
+       sentBody.body.text.slice(0, 160));
+    ok('  ...naming the three documents in order',
+       sentBody.body.text.indexOf('1. Script Breakdown') <
+       sentBody.body.text.indexOf('2. Shooting Schedule') &&
+       sentBody.body.text.indexOf('2. Shooting Schedule') <
+       sentBody.body.text.indexOf('3. Call Sheet'));
+    ok('  ...and selling them nothing',
+       !/credit pack|buy more|upgrade|#billing/i.test(sentBody.body.text),
+       'nobody who has not used the product yet needs to be sold more of it');
+    ok('  ...claiming only what one credit covers',
+       /the breakdown, the schedule and the call sheet/i.test(sentBody.body.text)
+       && !/revise as often|unlimited/i.test(sentBody.body.text),
+       'a fresh upload is charged again, so this must not promise otherwise');
+    ok('  ...never asking for their script',
+       /never need to send us your script/i.test(sentBody.body.text),
+       'the same promise every error message makes');
+    ok('  ...and saying how to stop hearing from us',
+       /unsubscribe/i.test(sentBody.body.text),
+       'the signup notice promises they can');
+
+    ok('a plain-text part is sent, not HTML alone',
+       typeof sentBody.body.text === 'string' && sentBody.body.text.length > 200,
+       'images-off on a phone must still get the whole thing');
+    ok('  ...and the HTML carries no images to be stripped',
+       !/<img/i.test(sentBody.body.html));
   }
 
   // ══════════════════════════════════════════════════
@@ -179,19 +202,19 @@ function freshHandler() {
     };
     const res = await freshHandler()(EVENT);
     ok('answers 200', res.statusCode === 200);
-    ok('NO name field is sent at all',
-       !('name' in sentBody.body.fields),
-       JSON.stringify(sentBody.body.fields) + ' — an empty string reads as "Hi ,"');
-    ok('  ...but the notice version still is',
-       sentBody.body.fields.signup_notice_version === 'v1-2026-11-17');
+    ok('the greeting reads "Hi," and never "Hi ,"',
+       /^Hi,\n/.test(sentBody.body.text),
+       JSON.stringify(sentBody.body.text.slice(0, 20)));
+    ok('  ...and the rest of the email is unchanged',
+       /drop a script into the box/i.test(sentBody.body.text));
   }
 
   console.log('\nA name with only spaces is the same as no name');
   {
     global.__profile = { full_name: '   ', created_at: ACCOUNT_CREATED };
     await freshHandler()(EVENT);
-    ok('still no name field', !('name' in sentBody.body.fields),
-       JSON.stringify(sentBody.body.fields));
+    ok('still a plain "Hi,"', /^Hi,\n/.test(sentBody.body.text),
+       JSON.stringify(sentBody.body.text.slice(0, 20)));
   }
 
   // ══════════════════════════════════════════════════
@@ -215,7 +238,8 @@ function freshHandler() {
       };
       const res = await freshHandler()(EVENT);
       if (res.statusCode !== 200) return '<<status ' + res.statusCode + '>>';
-      return ('name' in sentBody.body.fields) ? sentBody.body.fields.name : null;
+      const m = String(sentBody.body.text).match(/^Hi (.+),\n/);
+      return m ? m[1] : null;
     };
 
     const cases = [

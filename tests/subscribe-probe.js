@@ -49,17 +49,20 @@ console.log('\nThe address comes from the token, never from the request');
 console.log('\nThe key never leaves the server');
 {
   ok('the API key is read from the environment',
-     /process\.env\.MAILERLITE_API_KEY/.test(SUB));
-  ok('the group id too, so it can change without a deploy',
-     /process\.env\.MAILERLITE_SIGNUP_GROUP_ID/.test(SUB));
-  ok('NO MailerLite key appears in app.html',
-     !/MAILERLITE_API_KEY|mailerlite.*(?:key|token)\s*[:=]\s*['"]/i.test(APP),
+     /process\.env\.RESEND_API_KEY/.test(SUB));
+  ok('the segment id too, so a list can change without a deploy',
+     /process\.env\.RESEND_SEGMENT_ID/.test(SUB));
+  ok('NO sending key appears in app.html',
+     !/RESEND_API_KEY|MAILERLITE_API_KEY|re_[A-Za-z0-9]{8,}/.test(APP),
      'this repository is public');
-  ok('  ...and app.html never calls MailerLite directly',
-     !/connect\.mailerlite\.com/.test(APP),
-     'a browser calling MailerLite means the key is in the browser');
+  ok('  ...and app.html never calls a mail provider directly',
+     !/api\.resend\.com|connect\.mailerlite\.com/.test(APP),
+     'a browser calling the provider means the key is in the browser');
+  ok('  ...and MailerLite is gone from the sending path',
+     !/connect\.mailerlite\.com|MAILERLITE_API_KEY/.test(SUB),
+     'it blocked the account; a dead call that returns 200 is how this went unnoticed');
   ok('a missing key is a normal state, not an error',
-     /if \(!MAILERLITE_API_KEY \|\| !MAILERLITE_GROUP_ID\)/.test(SUB),
+     /if \(!RESEND_API_KEY\)/.test(SUB),
      'until Elizabeth sets it in Netlify, this must look like success');
 }
 
@@ -77,17 +80,17 @@ console.log('\nA MailerLite failure cannot touch a signup');
   ok('it runs AFTER the account exists',
      APP.indexOf("siqTrack('signup_completed'") < APP.indexOf('slateTellMailerLite(token)'),
      'the account is created before this is ever called');
-  ok('the function answers 200 even when MailerLite fails',
+  ok('the function answers 200 even when the provider fails',
      (SUB.match(/statusCode: 200/g) || []).length >= 3,
      'a non-200 surfaces in the browser to somebody who has just joined');
-  ok('the MailerLite call is aborted on a timeout',
+  ok('the send call is aborted on a timeout',
      /AbortController/.test(SUB) && /controller\.abort\(\)/.test(SUB),
      'a hanging provider must not become a hanging function');
   ok('  ...and the timer is always cleared',
      /finally \{\s*clearTimeout/.test(SUB));
   ok('an unexpected throw still answers 200',
      /catch \(e\) \{[\s\S]{0,200}statusCode: 200/.test(SUB));
-  ok('a MailerLite error body is never logged',
+  ok('a provider error body is never logged',
      !/await res\.text\(\)|await res\.json\(\)/.test(SUB),
      'an error body can echo the address back, and a log is not the place for it');
 }
@@ -112,9 +115,13 @@ console.log('\nA MailerLite failure cannot touch a signup');
 // database says which way round any of them was written.
 console.log('\nThe greeting is a first name, or no name at all');
 {
-  ok('the name field is only set when there is a name',
-     /if \(greeting\) body\.fields\.name = greeting;/.test(SUB),
-     'an empty string still substitutes, and the filmmaker reads "Hi ,"');
+  // The fallback used to live in a MailerLite dashboard: send no name
+  // field and their default greeting applied. Now it is in
+  // slateWelcomeEmail, where it can be read and tested — which is the
+  // whole argument for moving the email into code.
+  ok('no name gives "Hi," and never "Hi ,"',
+     /const hi = firstName \? 'Hi ' \+ firstName \+ ',' : 'Hi,';/.test(SUB),
+     'an empty name must not produce a greeting that reads broken');
   ok('  ...and it is the FIRST name, not the whole one',
      /const greeting = slateFirstName\(fullName\);/.test(SUB));
   ok('the first name is derived in one place',
@@ -134,10 +141,27 @@ console.log('\nThe greeting is a first name, or no name at all');
 
 console.log('\nThe consent record says which words they read');
 {
-  ok('a notice version is sent with every subscriber',
-     /signup_notice_version: SLATE_SIGNUP_NOTICE_VERSION/.test(SUB));
+  // ── What the consent record is made of now ──
+  //
+  // It used to be three fields posted to MailerLite: subscribed_at,
+  // ip_address and the notice version. Resend's send API has nowhere to
+  // put any of them, and adding a column to the users table is a
+  // production database change, which is not ours to make unasked.
+  //
+  // So the record is now the account's own created_at in Supabase (when
+  // they agreed) plus the version constant below, pinned in code and dated
+  // in git history (which words they read). Those still answer the only
+  // question a consent record exists to answer.
+  //
+  // WHAT WAS LOST, said plainly rather than quietly dropped: the signup IP
+  // is no longer recorded anywhere. It was part of the old consent record.
+  // Nothing read it, and keeping an address with no use for it is the kind
+  // of thing the privacy page promises we do not do — but if a consent
+  // record ever needs to stand up formally, the IP is the piece that is
+  // missing, and that is a column in the users table and a decision for
+  // Elizabeth, not a thing to reinstate silently.
   const version = (SUB.match(/SLATE_SIGNUP_NOTICE_VERSION = '([^']+)'/) || [])[1];
-  ok('  ...and it is set', !!version, String(version));
+  ok('a notice version still exists', !!version, String(version));
 
   // The notice itself, in the page, and the version in the function. These
   // two must move together: a version covering two different notices
@@ -149,16 +173,19 @@ console.log('\nThe consent record says which words they read');
      SUB.indexOf('occasional updates') > 0,
      'bump the version when the wording changes');
 
-  ok('the signup time is the ACCOUNT time, not the clock',
-     /slateMailerLiteTime\(createdAt\)/.test(SUB),
-     'replayed later, the clock would record the wrong moment of consent');
-  ok('  ...formatted as MailerLite requires, not ISO-8601',
-     /replace\('T', ' '\)/.test(SUB),
-     "the 'T' in toISOString() alone makes the value invalid");
-  ok('the signup IP is recorded', /body\.ip_address = ip/.test(SUB));
-  ok('  ...and used for nothing else',
-     (SUB.match(/\bip\b/g) || []).length <= 4,
-     'it is a consent record, not analytics');
+  ok('the welcome email it promises is actually sent',
+     /api\.resend\.com\/emails/.test(SUB) && /slateWelcomeEmail/.test(SUB),
+     'the notice promised an email that nothing sent for weeks');
+
+  ok('  ...and "occasional updates" has somewhere to come from',
+     /audiences\/' \+ SLATE_RESEND_SEGMENT_ID/.test(SUB),
+     'promising updates with no list to send them from is the same fault again');
+
+  const SUB_CODE = SUB.split('\n')
+    .filter(function (l) { return !/^\s*(\/\/|\*|\/\*)/.test(l); }).join('\n');
+  ok('the signup IP is no longer kept',
+     !/ip_address/.test(SUB_CODE),
+     'removed with the MailerLite fields — see the note above before adding it back');
 }
 
 console.log('\nIt is only a signup hook, and only once');
