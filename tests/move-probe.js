@@ -158,8 +158,34 @@ const day = (n, scenes, note) => ({ day: n, production_notes: note || '', scenes
   await h.move([2], 2);
   ok('no call sheet at all -> nothing to warn about', h.read().stale === false);
 
-  ok('the PDF export refuses an out-of-date call sheet',
-     /slateExportCallsheet[\s\S]{0,700}slateCallsheetOutOfDate\(\)[\s\S]{0,300}return;/.test(APP));
+  // ── Asserted by ORDER, not by distance ──
+  //
+  // This matched within 700 characters of the function opening, and broke
+  // on 26 December when a comment was added above the check. The
+  // behaviour was unchanged and correct; the probe was measuring how far
+  // apart two lines sit. Same brittleness the provenance probe had, and
+  // the flashback probe before it: a test pinned to how code is laid out
+  // fails on every edit and tells you nothing about either.
+  //
+  // What matters is that the refusal happens BEFORE the document is
+  // built, however much reasoning sits around it.
+  {
+    const s = APP.indexOf('async function slateExportCallsheet');
+    let d = 0, body = '';
+    for (let j = APP.indexOf('{', s); j < APP.length; j++) {
+      if (APP[j] === '{') d++;
+      else if (APP[j] === '}') { d--; if (!d) { body = APP.slice(s, j + 1); break; } }
+    }
+    const atStale = body.indexOf('slateCallsheetOutOfDate()');
+    const atBuild = body.indexOf('slateDoc(');
+    ok('the PDF export refuses an out-of-date call sheet',
+       atStale > 0 && /slateCallsheetOutOfDate\(\)\)\s*\{[\s\S]{0,400}?return;/.test(body),
+       'no refusal found in slateExportCallsheet');
+    ok('  ...before a single page of it is built',
+       atStale > 0 && atBuild > 0 && atStale < atBuild,
+       'a document refused after it is drawn has already cost the time it '
+       + 'was refused to save');
+  }
   ok('  ...and says to rebuild rather than just refusing',
      /out of date[\s\S]{0,200}Rebuild it from the new schedule/.test(APP));
 

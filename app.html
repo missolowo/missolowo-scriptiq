@@ -405,6 +405,20 @@
     color: var(--text-3); font-size: var(--t-small); line-height: 1.6;
   }
   .ws-promise strong { color: var(--text-2); font-weight: 600; }
+
+  /* A call time an AD has set by hand. Sized for a thumb, because this
+     gets adjusted on a phone at eleven at night as often as at a desk. */
+  .cs-time {
+    width: 62px; min-height: 32px; padding: 4px 6px;
+    background: #FFF; color: #2B2721;
+    border: 1px solid var(--doc-line, #C9C2B4); border-radius: 4px;
+    font-family: inherit; font-size: 13px; text-align: center;
+  }
+  .cs-time:focus { outline: none; border-color: var(--doc-gold, #9C7A2F); }
+  /* Gold, like every other "a person decided this" marker in the
+     documents. A changed call time should be findable at a glance when an
+     AD is checking their own work before sending. */
+  .cs-time[data-edited] { border-color: var(--doc-gold, #9C7A2F); font-weight: 600; }
   .auth-submit { height: var(--btn-h); background: var(--gold); color: var(--ink-0); font-weight: 600; font-size: var(--t-small); border: none; border-radius: var(--r-control); cursor: pointer; margin-top: var(--s-2); }
   .auth-submit:hover { background: var(--gold-bright); }
   .auth-note { color: var(--text-3); font-size: var(--t-small); margin-top: var(--s-4); text-align: center; }
@@ -7202,6 +7216,18 @@
         // confident wrong release means recalling an actor through their
         // agent. The freshness travels with the figure onto the page.
         cast_deals: [], cast_deals_updated_at: '',
+        // ── Call times an AD has changed by hand ──
+        //
+        // Keyed by DAY and character, because an actor's call differs from
+        // one day to the next — keying on the character alone would put
+        // Monday's six-thirty on Friday's sheet.
+        //
+        // Kept here rather than on the generated call sheet so that they
+        // SURVIVE A REBUILD. A production manager who adjusts six call
+        // times, then rebuilds after a schedule change and loses all six,
+        // does not adjust them again — they go back to the spreadsheet
+        // they were using before Slate.
+        cast_call_overrides: {},
         safety_notes: [
           'No flip-flops or open-toe footwear on set at any time.',
           'No alcohol during working hours — before or during the shoot day.',
@@ -7854,9 +7880,101 @@
         return html;
       }
 
+      // ── A call time an AD has set by hand is the call time ──
+      //
+      // Slate staggers call times from the shooting order, which is a good
+      // first answer and never the last one. An actor is in makeup for an
+      // hour, another is driving from Ibadan, a third is wanted on set
+      // early because the director wants to rehearse. The AD knows; the
+      // scheduler cannot.
+      //
+      // ONE function, called by the screen AND by the PDF. Two places
+      // applying overrides separately is how a call sheet comes to
+      // disagree with the screen it was exported from, and the crew acts
+      // on the paper.
+      function slateCallOverrideKey(day, character) {
+        return String(day == null ? '' : day) + '|' + String(character || '').trim().toLowerCase();
+      }
+
+      function slateApplyCallOverrides(cs) {
+        if (!cs || !Array.isArray(cs.cast_call_times)) return cs;
+
+        // ── Slate's own answer is kept, untouched, forever ──
+        //
+        // This function runs again on every render, and the first version
+        // overwrote cast_call_times with the overridden values. The second
+        // render then applied overrides on top of overrides, and the
+        // generated time was gone — so CLEARING a box left the edited
+        // value in place rather than putting Slate's figure back. An
+        // undo that does not undo.
+        //
+        // The generated list is stashed once and every render builds from
+        // it, so the override is always a layer over the original rather
+        // than a replacement of it.
+        if (!Array.isArray(cs.slate_cast_generated)) {
+          cs.slate_cast_generated = cs.cast_call_times.map(function (c) {
+            var copy = {};
+            for (var k in c) if (Object.prototype.hasOwnProperty.call(c, k)) copy[k] = c[k];
+            return copy;
+          });
+        }
+
+        var pd = (typeof slateProductionDetails !== 'undefined' && slateProductionDetails) || {};
+        var ov = pd.cast_call_overrides || {};
+        cs.cast_call_times = cs.slate_cast_generated.map(function (c) {
+          var out = {};
+          for (var k in c) if (Object.prototype.hasOwnProperty.call(c, k)) out[k] = c[k];
+          var o = ov[slateCallOverrideKey(cs.shoot_day, c.character)];
+          if (!o) return out;
+          if (o.call_time) { out.call_time = o.call_time; out.slate_call_edited = true; }
+          if (o.on_set)    { out.on_set    = o.on_set;    out.slate_onset_edited = true; }
+          return out;
+        });
+        return cs;
+      }
+
+      // One delegated listener for every call-time box on the page,
+      // present or future. Bound once at load rather than re-bound on each
+      // render, because the cast list is redrawn whenever a call sheet is
+      // rebuilt and handlers attached per render accumulate.
+      //
+      // On 'change', not 'input': saving on every keystroke would write
+      // "0", "06", "06:" and "06:3" into storage on the way to 06:30, and
+      // a half-typed time briefly IS the call time.
+      document.addEventListener('change', function (ev) {
+        var el = ev.target;
+        if (!el || !el.classList || !el.classList.contains('cs-time')) return;
+        slateSetCallOverride(el.getAttribute('data-day'), el.getAttribute('data-who'),
+                             el.getAttribute('data-field'), el.value);
+        // Redrawn so the "changed" marker appears, and so clearing a box
+        // puts Slate's own figure back rather than leaving it empty.
+        if (typeof slateCallsheet !== 'undefined' && slateCallsheet) {
+          renderWorkspaceCallsheet(slateCallsheet);
+        }
+      });
+
+      // Written on every change rather than on a Save button. An AD
+      // adjusting call times at eleven at night will close the tab, and a
+      // Save they did not press is six times they have to do again.
+      function slateSetCallOverride(day, character, field, value) {
+        var pd = slateProductionDetails;
+        if (!pd) return;
+        if (!pd.cast_call_overrides) pd.cast_call_overrides = {};
+        var key = slateCallOverrideKey(day, character);
+        var rec = pd.cast_call_overrides[key] || {};
+        var v = String(value || '').trim();
+        if (v) rec[field] = v; else delete rec[field];
+        if (rec.call_time || rec.on_set) pd.cast_call_overrides[key] = rec;
+        else delete pd.cast_call_overrides[key];
+        try { localStorage.setItem(slateDetailsKey(), JSON.stringify(pd)); } catch (e) {}
+      }
+
       function renderWorkspaceCallsheet(cs) {
         var out = document.getElementById('wsCallsheetOut');
         if (!out) return;
+        // Applied before anything is drawn, so the screen shows what the
+        // PDF will carry.
+        slateApplyCallOverrides(cs);
         var scenes = cs.scenes_today || [];
         var cast = cs.cast_call_times || [];
         // Paper mode — documents are square, per the design system
@@ -7912,8 +8030,31 @@
                 : '';
               return '<div style="padding:8px 0;border-bottom:1px solid var(--doc-line,#C9C2B4);font-size:13px"><strong style="font-family:monospace">' + (s.scene_label || (s.scene_number == null ? '—' : s.scene_number)) + '</strong> &nbsp;' + (s.int_ext || '') + '. ' + setName + ' — ' + (s.time_of_day || '') + sd + '<div style="font-size:12px;color:#4A463D">' + (s.description || '') + '</div>' + setups + bg + '</div>';                                         }).join('')
           + '<div style="margin-top:18px;font-family:monospace;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--doc-gold,#9C7A2F)">Cast Call Times</div>'
+          // Editable in place. A call time is the single most adjusted
+          // figure on a call sheet, and until now Slate's first answer was
+          // also its last one. The input carries the day, the character and
+          // which field it is, so one delegated handler serves every row.
           + cast.map(function(c) {
-              return '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--doc-line,#C9C2B4);font-size:13px"><span>' + (c.character || '') + '</span><span style="font-family:monospace">Call ' + (c.call_time || '') + ' · On set ' + (c.on_set || '') + '</span></div>';
+              var edited = c.slate_call_edited || c.slate_onset_edited;
+              function box(field, val, flagged) {
+                return '<input class="cs-time" type="text" inputmode="numeric"'
+                  + ' data-day="' + slateEscapeHtml(String(cs.shoot_day || '')) + '"'
+                  + ' data-who="' + slateEscapeHtml(c.character || '') + '"'
+                  + ' data-field="' + field + '"'
+                  + ' value="' + slateEscapeHtml(val || '') + '"'
+                  + ' aria-label="' + slateEscapeHtml((c.character || '') + ' '
+                      + (field === 'call_time' ? 'call time' : 'on set time')) + '"'
+                  + (flagged ? ' data-edited="1"' : '') + '>';
+              }
+              return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--doc-line,#C9C2B4);font-size:13px">'
+                + '<span>' + slateEscapeHtml(c.character || '')
+                + (edited ? ' <span style="font-size:11px;color:#9C7A2F">changed</span>' : '')
+                + '</span>'
+                + '<span style="font-family:monospace;white-space:nowrap">Call '
+                + box('call_time', c.call_time, c.slate_call_edited)
+                + ' · On set '
+                + box('on_set', c.on_set, c.slate_onset_edited)
+                + '</span></div>';
             }).join('')
           + (cs.production_notes && cs.production_notes.length ? '<div style="margin-top:18px;font-size:12px;color:#4A463D">' + cs.production_notes.join('<br>') + '</div>' : '')
           + '</div>';
@@ -9668,6 +9809,16 @@
             + 'again. Slate never guesses an address.');
           return;
         }
+        // AFTER the guards, not before them. The refusals above exist to
+        // stop a wrong document leaving the building, and there is no
+        // sense editing one we are about to refuse.
+        //
+        // Through the SAME function the screen uses. The screen and the
+        // paper disagreeing about a call time is the worst version of this
+        // feature: the AD checks the screen, sends the PDF, and the unit
+        // arrives at the one time nobody chose.
+        slateApplyCallOverrides(slateCallsheet);
+
         window.slateActiveScript = await slatePrepareFont(slateCallsheet);
         var cs = slateCallsheet;
         var pd = slateProductionDetails || {};
