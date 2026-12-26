@@ -375,6 +375,36 @@
   .auth-field label { display: block; font-size: var(--t-small); color: var(--text-2); margin-bottom: var(--s-2); }
   .auth-field input { width: 100%; height: 40px; background: var(--ink-3); border: 1px solid var(--line-1); border-radius: var(--r-control); color: var(--paper); font-family: var(--font-text); font-size: var(--t-small); padding: 0 var(--s-4); }
   .auth-field input:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+
+  /* ── Show / hide password ──
+     Suggested by the product testing intern, and the reasoning was sound:
+     most filmmakers reach Slate on a phone, a phone keyboard hides what it
+     typed, and every password typed blind that comes out wrong lands on the
+     password reset flow. Letting someone look at what they typed is cheaper
+     than any amount of work on the flow that catches them afterwards.
+     The button sits INSIDE the field's box, so the input keeps its full
+     width and the layout does not move when the label flips. */
+  .pw-wrap { position: relative; }
+  .pw-wrap input { padding-right: 62px; }
+  .pw-peek {
+    position: absolute; top: 0; right: 0; height: 40px;
+    /* 44px of touch target, even though the text is smaller. */
+    min-width: 56px; padding: 0 var(--s-4);
+    background: none; border: 0;
+    color: var(--text-3); font-family: var(--font-text); font-size: var(--t-small);
+    cursor: pointer;
+  }
+  .pw-peek:hover { color: var(--gold); }
+  .pw-peek:focus-visible { outline: var(--focus-ring); outline-offset: calc(var(--focus-offset) * -1); }
+
+  /* Quieter than the button above it, legible on a phone, and permanent.
+     Everything it says was already true and already in the interface —
+     just nowhere a filmmaker could see it before their first run. */
+  .ws-promise {
+    margin-top: var(--s-4);
+    color: var(--text-3); font-size: var(--t-small); line-height: 1.6;
+  }
+  .ws-promise strong { color: var(--text-2); font-weight: 600; }
   .auth-submit { height: var(--btn-h); background: var(--gold); color: var(--ink-0); font-weight: 600; font-size: var(--t-small); border: none; border-radius: var(--r-control); cursor: pointer; margin-top: var(--s-2); }
   .auth-submit:hover { background: var(--gold-bright); }
   .auth-note { color: var(--text-3); font-size: var(--t-small); margin-top: var(--s-4); text-align: center; }
@@ -591,6 +621,26 @@
             <button class="file-change" id="fileChangeBtn">Change</button>
           </div>
           <button class="btn-primary generate-btn" id="generateBtn">Start Scene Breakdown</button>
+          <!-- ── What Slate gives you, said before you run it ──
+               The product testing intern explored Slate and then asked, in
+               writing, whether the breakdown feeds the shooting schedule,
+               whether documents download as PDF, and whether work is saved.
+               All three are yes, and all three were already on screen — the
+               export bar names each PDF, and the schedule step sits under
+               the results. Both are display:none until a breakdown finishes.
+               So Slate explained itself only to people who had already got
+               it working, and said nothing to anyone who hadn't. 28 of 77
+               signups never created a production; this is what they saw.
+               The welcome panel does say it, once, and can be dismissed for
+               good. This line cannot. It costs a sentence of space to the
+               people who already know, and it is the only answer the rest
+               of them get. -->
+          <div class="ws-promise" id="wsPromise">
+            One credit turns your screenplay into a <strong>scene breakdown</strong>,
+            a <strong>shooting schedule</strong> and a <strong>call sheet</strong> —
+            each one downloadable as a PDF. Slate saves as it goes, so if the page
+            closes it offers to carry on where it stopped.
+          </div>
           <div class="credit-warning" id="creditWarning">You've used all your credits. <a href="#billing" style="color:var(--error);font-weight:600;text-decoration:underline">Add more credits</a> to carry on preparing this screenplay.</div>
         </div>
       </div>
@@ -720,7 +770,11 @@
         </div>
         <div class="auth-field">
           <label for="loginPassword2">Password</label>
-          <input type="password" id="loginPassword2" placeholder="••••••••">
+          <div class="pw-wrap">
+            <input type="password" id="loginPassword2" placeholder="••••••••">
+            <button type="button" class="pw-peek" data-pw="loginPassword2"
+                    aria-controls="loginPassword2" aria-pressed="false">Show</button>
+          </div>
         </div>
         <div class="auth-error" id="loginError2"></div>
         <button type="submit" class="auth-submit" id="loginSubmitBtn">Sign In</button>
@@ -763,7 +817,11 @@
         </div>
         <div class="auth-field">
           <label for="signupPassword2">Password</label>
-          <input type="password" id="signupPassword2" placeholder="8+ characters">
+          <div class="pw-wrap">
+            <input type="password" id="signupPassword2" placeholder="8+ characters">
+            <button type="button" class="pw-peek" data-pw="signupPassword2"
+                    aria-controls="signupPassword2" aria-pressed="false">Show</button>
+          </div>
         </div>
                 <div class="auth-field">
           <label for="signupRole2">Your role in production</label>
@@ -993,6 +1051,36 @@
         }
         if (raw && typeof slateRenderResumeOffer === 'function') slateRenderResumeOffer();
       }
+
+      // ── Show / hide password ──
+      //
+      // Delegated from the document rather than bound to each button, so the
+      // sign-in field, the sign-up field and anything added later all work
+      // with no further wiring, and nothing depends on when the auth markup
+      // is rendered.
+      //
+      // Deliberately NOT remembered between visits. A page that reopens with
+      // the password already readable will eventually do it over somebody's
+      // shoulder, and the person it exposes never asked for it. The cost of
+      // forgetting is one tap.
+      document.addEventListener('click', function (ev) {
+        var btn = ev.target.closest && ev.target.closest('.pw-peek');
+        if (!btn) return;
+        var field = document.getElementById(btn.getAttribute('data-pw'));
+        if (!field) return;
+        var reveal = field.type === 'password';
+        field.type = reveal ? 'text' : 'password';
+        btn.textContent = reveal ? 'Hide' : 'Show';
+        btn.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+        // Typing continues where it left off. Changing an input's type moves
+        // the caret to the end, which on a half-typed password reads as the
+        // field having eaten the entry.
+        try {
+          var at = field.value.length;
+          field.focus();
+          field.setSelectionRange(at, at);
+        } catch (e) {}
+      });
 
       window.openAuthModal = function(tab) {
         document.getElementById('authOverlay').classList.add('open');
@@ -6513,7 +6601,26 @@
       }
       window.slateRenderResumeOffer = slateRenderResumeOffer;
 
+      // One run at a time, and the flag belongs to the RUN, not to a button.
+      //
+      // This function has three callers — the Start button, the Continue
+      // button on an interrupted breakdown, and the Go on the resume offer.
+      // Each one disabled itself and nothing else, so nothing anywhere asked
+      // whether a breakdown was already going. Two concurrent runs that share
+      // a production id are harmless, because save.js charges idempotently
+      // against it. A fresh run started alongside a resumed one does not share
+      // it: two production ids, two saves, two credits, two sets of OpenAI
+      // calls, and a progress bar driven by whichever run wrote to it last.
+      //
+      // Reaching that needs an awkward click path, and no filmmaker is known
+      // to have found one. It is three lines to make the question moot.
+      var slateRunInFlight = false;
+
       async function runWorkspaceBreakdown(user, resumeRec) {
+        if (slateRunInFlight) {
+          console.warn('[Slate] A breakdown is already running — ignoring this one');
+          return;
+        }
         var isAdmin = user.role === 'admin' || ADMIN_EMAILS_UPLOAD.indexOf(user.email) !== -1;
         var script = extractedScriptText;
         // A resume record may carry the screenplay when the page was
@@ -6544,6 +6651,14 @@
             window.slateProductionId = productionId;
         generateBtn.disabled = true;
         document.getElementById('wsResults').style.display = 'none';
+        // Raised HERE, on the line before the try that lowers it, and not at
+        // the top of the function. Nothing above this point awaits, so no
+        // second call can slip in between the guard and this line — but the
+        // lines above CAN throw, and a flag raised before them would stay
+        // raised with no finally to lower it, locking every future run out of
+        // a working product. Blocking one run is the job; blocking all of
+        // them is a worse bug than the one being fixed.
+        slateRunInFlight = true;
         try {
           wsProgress(5, 'Reading screenplay...');
           // Oversize sections are the splitter's business now, and are
@@ -6885,6 +7000,7 @@
           console.error('[Slate] Breakdown error:', err);
         } finally {
           generateBtn.disabled = false;
+          slateRunInFlight = false;
         }
       } // ============================================================
       // SHOOTING SCHEDULE + CALL SHEET — the connected pipeline

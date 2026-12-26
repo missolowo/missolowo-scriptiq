@@ -61,6 +61,24 @@
     margin-bottom: 16px;
   }
   input:focus { outline: none; border-color: var(--gold); }
+
+  /* ── Show / hide password ──
+     The same control as the sign-in and sign-up fields in the Workspace.
+     It matters most here: this page asks for a password twice, and the
+     second one has to match a first that nobody can see. Note the overrides
+     below — the page's own `button` rule is a full-width gold block, which
+     is right for "Save my new password" and wrong for a word inside a field. */
+  .pw-wrap { position: relative; }
+  .pw-wrap input { padding-right: 68px; }
+  .pw-peek {
+    position: absolute; top: 0; right: 0;
+    width: auto; min-width: 60px; height: 44px;
+    background: none; color: var(--text-2);
+    border: 0; border-radius: 0;
+    font-family: inherit; font-weight: 400; font-size: 13px;
+    cursor: pointer;
+  }
+  .pw-peek:hover:not(:disabled) { background: none; color: var(--gold); }
   button {
     width: 100%; height: 44px;
     background: var(--gold); color: var(--ink-0);
@@ -88,10 +106,18 @@
 
     <form id="resetForm" autocomplete="off">
       <label for="pw1">New password</label>
-      <input type="password" id="pw1" autocomplete="new-password" placeholder="At least 8 characters">
+      <div class="pw-wrap">
+        <input type="password" id="pw1" autocomplete="new-password" placeholder="At least 8 characters">
+        <button type="button" class="pw-peek" data-pw="pw1"
+                aria-controls="pw1" aria-pressed="false">Show</button>
+      </div>
 
       <label for="pw2">Type it again</label>
-      <input type="password" id="pw2" autocomplete="new-password" placeholder="••••••••">
+      <div class="pw-wrap">
+        <input type="password" id="pw2" autocomplete="new-password" placeholder="••••••••">
+        <button type="button" class="pw-peek" data-pw="pw2"
+                aria-controls="pw2" aria-pressed="false">Show</button>
+      </div>
 
       <div class="msg bad" id="err"></div>
       <button type="submit" id="go">Save my new password</button>
@@ -160,6 +186,27 @@
       document.getElementById(id).classList.toggle('hidden', id !== which);
     });
   }
+
+  // ── Show / hide password ──
+  // The same delegated handler as the Workspace, kept identical on purpose:
+  // two copies that drift are worse than two copies that match. Not
+  // remembered between visits — a reset page that reopens with the password
+  // readable exposes someone who never asked for it.
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target.closest && ev.target.closest('.pw-peek');
+    if (!btn) return;
+    var field = document.getElementById(btn.getAttribute('data-pw'));
+    if (!field) return;
+    var reveal = field.type === 'password';
+    field.type = reveal ? 'text' : 'password';
+    btn.textContent = reveal ? 'Hide' : 'Show';
+    btn.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+    try {
+      var at = field.value.length;
+      field.focus();
+      field.setSelectionRange(at, at);
+    } catch (e) {}
+  });
 
   document.getElementById('resetForm').addEventListener('submit', function (e) {
     e.preventDefault();
