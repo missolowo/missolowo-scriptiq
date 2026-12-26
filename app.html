@@ -10690,6 +10690,74 @@
             detail: 'Scene ' + dupes.slice(0, 6).join(', ') + (dupes.length > 6 ? '…' : '') + ' appear more than once.' });
         }
 
+        // ── Do the numbers run the way the script does? ──
+        //
+        // A script came through in December numbered from the end: the
+        // first scene on page one was 18, the last was 1. Slate read it
+        // correctly — top to bottom, in script order — and produced a
+        // breakdown whose numbers counted down. To the filmmaker that
+        // looks exactly like the breakdown being scrambled, and the first
+        // conclusion is that the tool is broken.
+        //
+        // Telling them before they open the document costs one sentence
+        // and saves an accusation neither side can resolve: they cannot
+        // see our parse and we cannot see their screenplay.
+        //
+        // Gaps are NOT reported. Scenes get omitted — 5, 7, 8 is a normal
+        // script with scene 6 cut — and flagging that would be the false
+        // accusation this panel is careful to avoid.
+        var slateNumOrder = [];
+        scenes.forEach(function (s) {
+          if (!s.number) return;
+          // 12A sorts after 12 and before 13. The letter is the whole
+          // reason a numbered script can have scenes inserted without
+          // renumbering the rest, so it has to sort, not be stripped.
+          var m = String(s.number).match(/^(\d+)\s*([A-Za-z]*)$/);
+          if (!m) return;
+          slateNumOrder.push(parseInt(m[1], 10)
+            + (m[2] ? (m[2].toUpperCase().charCodeAt(0) - 64) / 100 : 0));
+        });
+
+        // Five is the floor for judging a direction. Three scenes
+        // descending is a coincidence; a whole screenplay is not.
+        if (slateNumOrder.length >= 5) {
+          var up = 0, down = 0, backSteps = [];
+          for (var oi = 1; oi < slateNumOrder.length; oi++) {
+            var delta = slateNumOrder[oi] - slateNumOrder[oi - 1];
+            if (delta > 0) up++;
+            else if (delta < 0) { down++; backSteps.push(oi); }
+          }
+
+          if (down > up) {
+            findings.push({ level: 'high',
+              title: 'Scene numbers run backwards',
+              detail: 'The numbers in this screenplay count DOWN as the story goes '
+                + 'on — the first scene is numbered ' + slateNumOrder[0]
+                + ' and the last is ' + slateNumOrder[slateNumOrder.length - 1]
+                + '. Slate has read the script in the order it is written, which '
+                + 'is correct, so your breakdown is in story order with numbers '
+                + 'that descend. Nothing is lost and nothing is out of sequence. '
+                + 'If that is not what you expected, the numbering is in the '
+                + 'screenplay rather than in the breakdown.' });
+          } else if (down && down <= 3) {
+            // A handful of steps backwards in an otherwise forward script.
+            // Usually a heading we misread, occasionally a real mistake —
+            // so it is reported as something to look at, not as a fault.
+            findings.push({ level: 'medium',
+              title: down + ' scene number' + (down > 1 ? 's' : '') + ' out of sequence',
+              detail: 'Most of this screenplay numbers forwards, but '
+                + (down > 1 ? 'these scenes come' : 'this scene comes')
+                + ' after a higher number: '
+                + backSteps.slice(0, 4).map(function (i) {
+                    return String(slateNumOrder[i]).replace(/\.0*(\d\d)$/, function (x, n) {
+                      return String.fromCharCode(64 + parseInt(n, 10));
+                    });
+                  }).join(', ')
+                + '. Worth a look — either the heading above it was written '
+                + 'differently from the rest, or the number is a typo.' });
+          }
+        }
+
          // Headings we could not read at all. A misspelled INT/EXT word means
         // that scene is invisible to every tool downstream — it will not be
         // split correctly, numbered, or scheduled. Silently skipping it is
