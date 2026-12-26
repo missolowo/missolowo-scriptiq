@@ -21,6 +21,7 @@ const PROBES = [
   'merge-probe',       // the merge actually run: are the derived lists right
   'numbering-probe',   // what the # means, and whether we say so
   'cast-probe',        // who is one person, who is two, who is not a person
+  'japanese-probe', // a Japanese script's scene numbers
   'korean-probe',      // a heading with no INT/EXT word in it at all
   'scenenumber-probe', // a number alone on a line: whose is it, if anyone's
   'align-probe',       // the model's scenes matched to the script's own headings
@@ -95,6 +96,7 @@ console.log('  node tests/healthcheck-browser.js  the panel, run on a real failu
 console.log('  node tests/firstrun-browser.js what a filmmaker meets the first time');
 console.log('  node tests/notfound-browser.js a dead link lands somewhere that looks like Slate');
 console.log('  node tests/authui-browser.js   the password toggle, measured in a browser');
+console.log('  node tests/workspace-nav-browser.js  the way back, and an empty list, rendered');
 console.log('  node tests/footer-width.js    the page footer still fits on the page (needs jspdf)');
 console.log('  node tests/slugline-width.js  a slugline wraps rather than running off the page (needs jspdf)');
 process.exit(failed ? 1 : 0);

@@ -281,6 +281,46 @@
     letter-spacing: 0.04em;
     color: var(--text-3);
   }
+  /* The way back out of the Workspace. Sits above the page title, reads as a
+     step backwards rather than a button, and is deliberately quiet: it is for
+     the moment a filmmaker wants to leave, not something to pull them away
+     from the work in front of them. */
+  .ws-back {
+    display: inline-flex; align-items: center; gap: var(--s-2);
+    /* Vertical padding so the hit area clears 24px on a phone. Without it
+       the link is 22px tall — it reads fine and is awkward to tap, which is
+       the kind of thing only a browser measurement catches. */
+    padding: var(--s-1, 4px) 0;
+    margin-bottom: var(--s-3);
+    font-size: var(--t-small, 0.8125rem); color: var(--text-2, #B5AFA3);
+    text-decoration: none; cursor: pointer;
+  }
+  .ws-back svg { width: 14px; height: 14px; flex: none; }
+  .ws-back:hover { color: var(--paper, #F3EFE6); }
+  .ws-back:focus-visible {
+    outline: var(--focus-ring); outline-offset: var(--focus-offset);
+    border-radius: var(--r-control, 6px);
+  }
+
+  /* An empty Productions list. The old version was one grey sentence, which
+     told a filmmaker their list was empty — something they could already see —
+     and gave them nothing to do about it. 28 of 77 signups never created a
+     production, and this is the screen a good number of them were looking at. */
+  .prod-empty {
+    border: 1px dashed var(--line-1, #2E323A);
+    border-radius: var(--r-panel, 12px);
+    padding: var(--s-6, 24px);
+    text-align: center;
+  }
+  .prod-empty .pe-title {
+    font-family: var(--font-display); font-size: var(--t-h3, 1.0625rem);
+    color: var(--paper, #F3EFE6); margin: 0 0 var(--s-2, 8px);
+  }
+  .prod-empty .pe-body {
+    font-size: var(--t-small, 0.8125rem); color: var(--text-2, #B5AFA3);
+    line-height: 1.6; margin: 0 auto var(--s-5, 20px); max-width: 46ch;
+  }
+
   .prod-open {
     display: inline-flex;
     align-items: center;
@@ -569,6 +609,26 @@
 
   <main class="main">
     <section class="view active" data-view="home">
+      <!-- ── The way back ──
+           Opening a production from the Productions list drops the filmmaker
+           here, and the only route back was the sidebar — which on a phone is
+           behind the hamburger. Someone who came from a list expects a way
+           back to that list from where they landed, not from a menu they have
+           to go looking for.
+
+           Hidden until they actually arrive from there, because a filmmaker
+           who has never opened the Productions list has nothing to go back
+           to, and an exit from a screen you did not enter is just noise.
+
+           Switching views here only moves a CSS class. Nothing in the
+           Workspace is unloaded, so a half-filled production is still exactly
+           as it was when they come back. -->
+      <a href="#productions" class="ws-back" id="wsBackToProductions" style="display:none">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M10 3 5 8l5 5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Productions
+      </a>
       <div class="sync-mark">
         <div class="rule"></div>
         <div class="label">Workspace</div>
@@ -1969,7 +2029,24 @@
       // differ again and we have not seen one.
       //
       // S# before SC in the alternation so "S#12" is not half-matched.
-      var SLATE_NUM  = 'SCENE|S#|SC|СЦЕНА|씬|장면';
+      //
+      // The comment above has said "Korean and Japanese" since this was
+      // written, and Japanese is one of the 18 languages Slate offers — but
+      // 씬 and 장면 are both KOREAN, and there was no Japanese scene word
+      // here at all. A Japanese script opened nothing on branch B. The claim
+      // was in the comment and not in the code for however long that comment
+      // has been there.
+      //
+      // シーン is the katakana borrowing and the one that turns up in
+      // contemporary scripts; 場面 is the native word. Both are carried for
+      // the same reason 씬 and 장면 are: they cost nothing and the
+      // alternative is a Japanese script whose scenes are all relabelled
+      // from 1. Like those two, they are reasoned from the language rather
+      // than verified against a real Japanese screenplay, and that is worth
+      // knowing before anyone trusts them in front of a crew.
+      //
+      // Longer forms first so シ-ー-ン is not half-matched the way S# would be.
+      var SLATE_NUM  = 'SCENE|S#|SC|СЦЕНА|씬|장면|シーン|場面';
 
       // A scene continuing over a page break. Every screenplay format marks
       // it, and the mark means "this is the same scene as above", so a
@@ -11796,6 +11873,40 @@
         return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
       }
  
+      // Reveal the way back out of the Workspace, once there is something to
+      // go back to. Called from both routes that land a filmmaker here from
+      // the Productions list — opening a saved production, and starting a new
+      // one — because both arrive from that list and both should be able to
+      // return to it. Once shown it stays shown for the session: having been
+      // there once is what makes the list worth going back to.
+      function slateShowWorkspaceBack() {
+        var back = document.getElementById('wsBackToProductions');
+        if (back) back.style.display = 'inline-flex';
+      }
+
+      // ── The way back navigates by pressing the real thing ──
+      //
+      // The view switcher binds to .nav-item[href^="#"] at load. This link is
+      // not a nav item, so it rendered correctly, sat in the right place, said
+      // the right word — and did nothing at all when clicked. A link that
+      // looks right and goes nowhere is worse than no link: the filmmaker taps
+      // it, stays put, and concludes the app is broken.
+      //
+      // Rather than repeat the switching here, it forwards the click to the
+      // sidebar item with the same href. That path is already tested, already
+      // marks the right nav item active, and already loads the Productions
+      // list on arrival — three things a second copy would have to get right
+      // and would eventually drift on.
+      document.addEventListener('click', function (ev) {
+        var back = ev.target.closest && ev.target.closest('.ws-back[href^="#"]');
+        if (!back) return;
+        var nav = document.querySelector(
+          '.nav-item[href="' + back.getAttribute('href') + '"]');
+        if (!nav) return;   // no sidebar item: let the href do what it can
+        ev.preventDefault();
+        nav.click();
+      });
+
       async function loadProductionsList() {
         var out = document.getElementById('prodListOut');
         if (!out) return;
@@ -11831,7 +11942,33 @@
  
           var list = data.productions || [];
           if (!list.length) {
-            out.innerHTML = '<div class="prod-note">No saved productions yet. Break down a script and it will appear here.</div>';
+            // ── An empty list is the screen, not an apology for one ──
+            //
+            // This was one grey sentence: "No saved productions yet. Break
+            // down a script and it will appear here." It told a filmmaker
+            // their empty list was empty, which they could see, and gave
+            // them nothing to do about it. 28 of 77 signups never created a
+            // production, and this is a screen a good number of them reached.
+            //
+            // So it says what a production IS — Slate's word for one script
+            // and everything built from it — what one costs, and what comes
+            // out. The same three documents the Workspace promises, in the
+            // same order, because a filmmaker who reads both should not have
+            // to work out whether they are the same offer.
+            //
+            // The button is the one already above the list rather than a
+            // second one here: two buttons doing the same thing is a choice
+            // to make, and there is no choice to make.
+            out.innerHTML =
+              '<div class="prod-empty">'
+              + '<p class="pe-title">No productions yet</p>'
+              + '<p class="pe-body">A production is one screenplay and everything Slate builds '
+              + 'from it. One credit turns a script into a scene breakdown, a shooting schedule '
+              + 'and a call sheet — each downloadable as a PDF, and all of it saved here so you '
+              + 'can come back to it.</p>'
+              + '<button class="prod-open" onclick="slateStartNewProduction()">'
+              + 'Break down your first script</button>'
+              + '</div>';
             return;
           }
  
@@ -11928,6 +12065,7 @@
             document.querySelectorAll('.nav-item').forEach(function (n) { n.classList.remove('active'); });
             var navHome = document.querySelector('.nav-item[href="#home"]');
             if (navHome) navHome.classList.add('active');
+            slateShowWorkspaceBack();
           }
           window.scrollTo(0, 0);
  
@@ -11962,6 +12100,7 @@
           document.querySelectorAll('.nav-item').forEach(function (n) { n.classList.remove('active'); });
           var navHome = document.querySelector('.nav-item[href="#home"]');
           if (navHome) navHome.classList.add('active');
+          slateShowWorkspaceBack();
         }
       }
       window.slateStartNewProduction = slateStartNewProduction;
