@@ -233,6 +233,42 @@ n=$($PSQL -tAc "select count(*) from pg_policies where tablename='credit_ledger'
 [ "$n" = "0" ] && ok "  ...with no policies, so only the server key reaches it" \
   || bad "policies exist" "$n found"
 
+echo ""
+echo "The rollback in the header works, and in that order"
+# An untested rollback is one that fails at the moment it is needed. The
+# order matters more than it looks: one of the three triggers lives on
+# public.users and writes INTO credit_ledger, so dropping the table first
+# leaves signup inserting into something that is gone.
+#
+# First prove the wrong order really does break signup, so the warning in
+# the migration header is a fact rather than a worry.
+$PSQL -c "drop table credit_ledger cascade" >/dev/null 2>&1
+out=$($PSQL -c "insert into public.users (email, credits_remaining) values ('wrong-order@example.test', 3)" 2>&1)
+echo "$out" | grep -qi "error" \
+  && ok "dropping the table first DOES break signup, as the header warns" \
+  || bad "the warning in the header" "signup still worked; the note is wrong and should be removed"
+
+# Now the documented order, from a clean application.
+$PSQL -c "drop trigger if exists credit_ledger_opening_row on public.users;
+          drop function if exists public.credit_ledger_open_for_new_user();
+          drop function if exists public.credit_ledger_is_append_only() cascade;
+          delete from public.users where email like '%example.test'" >/dev/null 2>&1
+$PSQL -q -v ON_ERROR_STOP=1 -f migrations/001_credit_ledger.sql >/dev/null 2>&1
+accepted "re-applying from clean works" "select 1 from credit_ledger limit 1"
+
+out=$($PSQL -c "drop trigger if exists credit_ledger_opening_row on public.users;
+                drop function if exists public.credit_ledger_open_for_new_user();
+                drop table if exists public.credit_ledger;
+                drop function if exists public.credit_ledger_is_append_only();" 2>&1)
+echo "$out" | grep -qi "error" && bad "the documented rollback runs" "$out" \
+  || ok "the documented rollback runs clean"
+
+accepted "  ...and signup still works afterwards" \
+  "insert into public.users (email, credits_remaining) values ('after-rollback@example.test', 3)"
+
+n=$($PSQL -tAc "select count(*) from pg_class where relname='credit_ledger'")
+[ "$n" = "0" ] && ok "  ...with nothing left behind" || bad "leftovers" "$n relations remain"
+
 $PGBIN/pg_ctl -D $PGDATA stop >/dev/null 2>&1
 rm -rf $PGDATA
 echo ""

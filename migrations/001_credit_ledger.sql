@@ -51,15 +51,27 @@
 --
 -- SAFETY
 --
--- This migration only ADDS. It creates one table, two indexes, one
--- trigger, and inserts one row per existing user. It alters no existing
--- table, drops nothing, and no code path reads from it on the day it
--- runs — save.js only writes. The product behaves identically with this
--- table present and ignored, which is the point: let it record faithfully
--- for a few weeks before anything depends on it.
+-- This migration only ADDS. It creates one table, two indexes, two
+-- functions and three triggers, and inserts one row per existing user. It
+-- alters no existing table, drops nothing, and no code path reads from it
+-- on the day it runs — save.js only writes. The product behaves identically
+-- with this table present and ignored, which is the point: let it record
+-- faithfully for a few weeks before anything depends on it.
 --
--- TO UNDO, before anything depends on it:
---   drop table public.credit_ledger;
+-- TO UNDO, in this order:
+--
+--   drop trigger if exists credit_ledger_opening_row on public.users;
+--   drop function if exists public.credit_ledger_open_for_new_user();
+--   drop table if exists public.credit_ledger;
+--   drop function if exists public.credit_ledger_is_append_only();
+--
+-- The ORDER is the whole point, and getting it wrong breaks signup.
+-- One of the three triggers this migration creates does not live on
+-- credit_ledger — it lives on public.users, and it inserts into
+-- credit_ledger. Dropping the table first leaves that trigger pointing at
+-- a table that no longer exists, and every new filmmaker who signs up
+-- fails at the INSERT with no obvious connection to a ledger nobody can
+-- see any more. Remove the trigger before the table it writes to.
 -- ════════════════════════════════════════════════════════════════════════
 
 begin;
