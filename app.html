@@ -7785,6 +7785,75 @@
         return locs[0];
       }
 
+      // ── The dashes on a call sheet, and what they actually mean ──
+      //
+      // A real call sheet from 26 December printed eleven of them: nearest
+      // hospital, base camp, base camp maps, crew parking, all four key
+      // contacts, and every weather row. Every single one is a Production
+      // Details field the filmmaker could have filled in thirty seconds,
+      // and nothing anywhere told them so. The dash is indistinguishable
+      // from "Slate could not work this out".
+      //
+      // This is the same fault the Workspace had: the feature exists, the
+      // product does not mention it, and the person concludes it is
+      // missing. The address line below has said "add it under Production
+      // Details" since November and is the only field that does.
+      //
+      // Hospital is listed first and separately. Slate already refuses to
+      // export a call sheet with no location address, on the reasoning
+      // that the one thing a call sheet must do is tell a crew where to
+      // be. Where the nearest hospital is, is the second thing. This stops
+      // short of refusing — an AD may have it on another document, and a
+      // tool that will not let a production manager work is a tool they
+      // route around — but it is not buried in a list either.
+      var SLATE_CS_FIELDS = [
+        ['hospital',       'Nearest hospital', 'safety'],
+        ['base_camp',      'Base camp',        'logistics'],
+        ['crew_parking',   'Crew parking',     'logistics'],
+        ['catering',       'Catering',         'logistics'],
+        ['director',       'Director',         'contacts'],
+        ['producer',       'Producer',         'contacts'],
+        ['first_ad',       '1st AD',           'contacts'],
+        ['line_producer',  'Line producer',    'contacts'],
+        ['weather_high',   'Weather',          'weather'],
+        ['sunrise_sunset', 'Sunrise / sunset', 'weather']
+      ];
+
+      function slateCallsheetGaps(pd) {
+        pd = pd || {};
+        var out = { safety: [], logistics: [], contacts: [], weather: [] };
+        SLATE_CS_FIELDS.forEach(function (f) {
+          var v = pd[f[0]];
+          if (v == null || String(v).trim() === '') out[f[2]].push(f[1]);
+        });
+        return out;
+      }
+
+      function slateCallsheetGapsHtml(pd) {
+        var g = slateCallsheetGaps(pd);
+        var rest = g.logistics.concat(g.contacts, g.weather);
+        if (!g.safety.length && !rest.length) return '';
+        var html = '<div style="margin-top:14px;padding:12px 14px;border:1px solid '
+          + (g.safety.length ? 'var(--warn,#C97E3D)' : 'var(--line-1,#2E323A)')
+          + ';border-radius:8px">';
+        if (g.safety.length) {
+          html += '<div style="font-size:13px;color:var(--warn,#C97E3D);font-weight:600">'
+            + 'No nearest hospital on this call sheet.</div>'
+            + '<div style="font-size:12px;color:var(--text-2,#B5AFA3);margin-top:4px">'
+            + 'It prints as a dash, and a unit reading a dash has nowhere to go.</div>';
+        }
+        if (rest.length) {
+          html += '<div style="font-size:12px;color:var(--text-2,#B5AFA3);margin-top:'
+            + (g.safety.length ? '10' : '0') + 'px">'
+            + 'Blank on this call sheet, and printing as dashes: <strong style="color:var(--paper,#F4EFE6)">'
+            + slateEscapeHtml(rest.join(', ')) + '</strong>.</div>';
+        }
+        html += '<div style="font-size:12px;color:var(--text-3,#7D786E);margin-top:8px">'
+          + 'All of these are in Production Details. Fill them there and rebuild '
+          + 'the call sheet.</div></div>';
+        return html;
+      }
+
       function renderWorkspaceCallsheet(cs) {
         var out = document.getElementById('wsCallsheetOut');
         if (!out) return;
@@ -7805,6 +7874,10 @@
             + (slateCallsheetAddress(cs)
                 ? ' — ' + slateCallsheetAddress(cs)
                 : ' <span style="color:#9C7A2F">— add the address under Production Details &rsaquo; Locations</span>') + '</div>'
+          // Everything else that will print as a dash, named rather than
+          // left for the filmmaker to notice on a document already at set.
+          + slateCallsheetGapsHtml(typeof slateProductionDetails !== 'undefined'
+              ? slateProductionDetails : {})
           + '<div style="margin-top:18px;font-family:monospace;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--doc-gold,#9C7A2F)">Scenes</div>'
           + scenes.map(function(s) {
                // Row names the SET (Sitting Room), not the location —
