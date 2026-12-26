@@ -92,6 +92,10 @@ const SRC = [
   stmt('var SLATE_HEAD ='),
   stmt('var SLATE_NUM  ='),
   block('function slateParseHeading'),
+  // slateParseHeading calls this for the slash format. A probe that pastes
+  // a function must paste what it calls, or the sandbox throws rather than
+  // failing an assertion.
+  block('function slateReadSlashHeading'),
   // A heading that reads only "BACK TO SCENE:" names no place, and the
   // rebuild asks this before it stores one. Pasted here because the rebuild
   // runs inside the merge, which is what this probe exercises.

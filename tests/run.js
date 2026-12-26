@@ -48,6 +48,7 @@ const PROBES = [
   'flashback-probe',   // a flashback ends where the script says it ends
   'subscribe-probe',   // the signup-to-MailerLite hook, and its isolation
   'auth-ui-probe',     // the sign-in surface, and the one-run-at-a-time guard behind it
+  'slash-heading-probe', // a heading written with slashes instead of dashes
   'numbering-note-probe', // which scenes have no number, not just how many
   'cast-deals-probe',  // what was agreed, against what the board gives them
   'callsheet-gaps-probe', // the dashes on a call sheet, and what they mean
