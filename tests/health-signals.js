@@ -200,6 +200,64 @@ async function signalsFor(tables, opts) {
        broken.story_day !== undefined, JSON.stringify(broken));
   }
 
+  // ── Does the ledger still agree with the balance? ──
+  //
+  // The ledger is record-only to begin with, so the two CAN drift. The
+  // Senior PM asked for this on 26 December, and it is the price of the
+  // cautious choice: a second source of truth you do not check is just a
+  // second thing to be wrong.
+  console.log('\nThe ledger and the balance are compared, not assumed');
+  {
+    const base = { productions: [], breakdowns: [], schedules: [], call_sheets: [],
+                   feedback: [], payments: [] };
+
+    const agree = await signalsFor(Object.assign({}, base, {
+      users: [{ id: 'u1', credits_remaining: 2 }, { id: 'u2', credits_remaining: 7 }],
+      credit_ledger: [
+        { user_id: 'u1', delta: 3 }, { user_id: 'u1', delta: -1 },
+        { user_id: 'u2', delta: 7 }
+      ]
+    }));
+    ok('two filmmakers checked', agree.ledger_drift.users_checked === 2,
+       JSON.stringify(agree.ledger_drift));
+    ok('  ...and nothing disagrees', agree.ledger_drift.disagreements === 0,
+       JSON.stringify(agree.ledger_drift));
+
+    const drifted = await signalsFor(Object.assign({}, base, {
+      users: [{ id: 'u1', credits_remaining: 2 }, { id: 'u2', credits_remaining: 9 }],
+      credit_ledger: [{ user_id: 'u1', delta: 2 }, { user_id: 'u2', delta: 7 }]
+    }));
+    ok('a balance the ledger cannot explain is caught',
+       drifted.ledger_drift.disagreements === 1, JSON.stringify(drifted.ledger_drift));
+    ok('  ...and is named, not just counted',
+       drifted.ledger_drift.examples[0].user === 'u2'
+       && drifted.ledger_drift.examples[0].ledger === 7
+       && drifted.ledger_drift.examples[0].balance === 9,
+       JSON.stringify(drifted.ledger_drift.examples));
+
+    // Between the migration and a filmmaker's first movement there are
+    // accounts with no ledger rows. That is the ledger not having reached
+    // them yet, not a disagreement, and reporting it as one would make the
+    // signal useless on the day it launched.
+    const notyet = await signalsFor(Object.assign({}, base, {
+      users: [{ id: 'u1', credits_remaining: 2 }, { id: 'u404', credits_remaining: 5 }],
+      credit_ledger: [{ user_id: 'u1', delta: 2 }]
+    }));
+    ok('an account the ledger has not reached is not called drift',
+       notyet.ledger_drift.disagreements === 0 && notyet.ledger_drift.users_checked === 1,
+       JSON.stringify(notyet.ledger_drift));
+
+    // Before the migration runs there is no such table, and the read fails.
+    // "We could not look" must not arrive looking like "nothing is wrong".
+    const blind = await signalsFor(Object.assign({}, base, {
+      users: [{ id: 'u1', credits_remaining: 2 }], credit_ledger: []
+    }), { failOn: ['credit_ledger'] });
+    ok('a ledger it cannot read reports null, never zero',
+       blind.ledger_drift === null, JSON.stringify(blind.ledger_drift));
+    ok('  ...and does not take the other signals down with it',
+       blind.paid_without_document !== undefined && blind.story_day !== undefined);
+  }
+
   console.log('\nIt still answers only to the key, and still counts only counts');
   {
     const res = await loadHandler(makeClient({ users: [], productions: [], breakdowns: [],

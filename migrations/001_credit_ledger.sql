@@ -157,14 +157,36 @@ select
   'Credit movements before this row were never recorded anywhere.'
 from public.users u;
 
--- ── Immutability, enforced twice ──
+-- ── Immutability, enforced three ways ──
 --
--- The revoke is the fence. The trigger is the fence that survives someone
--- helpfully re-granting the first one — including a future migration
--- written by somebody who does not know why the fence is there.
+-- Supabase grants ALL privileges on every new table in public to anon,
+-- authenticated and service_role — checked against this project's own
+-- breakdowns table, not assumed. ALL includes TRUNCATE, and TRUNCATE does
+-- NOT fire row-level triggers. An append-only guard written FOR EACH ROW
+-- would have watched the entire ledger be emptied in one statement without
+-- raising a thing. That hole is the reason the next three paragraphs exist.
 --
--- Note that INSERT is untouched. The ledger is append-only, not read-only.
-revoke update, delete on public.credit_ledger from anon, authenticated, service_role;
+-- The revoke is the fence. The triggers are the fence that survives someone
+-- granting the permissions back — a future migration written by somebody
+-- who does not know why they were taken away. One trigger per row for
+-- UPDATE and DELETE, one per statement for TRUNCATE, because TRUNCATE has
+-- no rows to be each of.
+
+revoke update, delete, truncate on public.credit_ledger
+  from anon, authenticated, service_role;
+
+-- Nothing holding a browser key writes to this table. RLS already stops
+-- them, but RLS is a policy decision and a grant is a permission; a future
+-- SELECT policy added so filmmakers can read their own history should not
+-- quietly hand them a way to write their own too.
+revoke insert on public.credit_ledger from anon, authenticated;
+
+-- Granted explicitly rather than inherited. The backend's ability to write
+-- the ledger should be visible in this file and not depend on a project
+-- default that nobody here controls — if those defaults ever change, the
+-- ledger would stop recording and save.js would swallow the error, which
+-- is the exact silent failure this table was built to end.
+grant insert, select on public.credit_ledger to service_role;
 
 create or replace function public.credit_ledger_is_append_only()
 returns trigger
@@ -181,6 +203,46 @@ $$;
 create trigger credit_ledger_no_edits
   before update or delete on public.credit_ledger
   for each row execute function public.credit_ledger_is_append_only();
+
+create trigger credit_ledger_no_truncate
+  before truncate on public.credit_ledger
+  for each statement execute function public.credit_ledger_is_append_only();
+
+-- ── Every account that arrives after today gets its own opening row ──
+--
+-- The rows above cover everyone who exists at migration time. Without this
+-- trigger the ledger would be complete on the day it was created and
+-- incomplete the next morning: a filmmaker who signs up tomorrow would
+-- appear in it for the first time at their first charge, with a
+-- balance_before of 3 and nothing anywhere saying where the 3 came from.
+--
+-- A trigger rather than application code, because signup already runs
+-- through handle_new_user_signup() and a second place to remember is a
+-- second place to forget. This fires on public.users, not auth.users, so
+-- it sees the row that actually carries the credits.
+--
+-- SECURITY DEFINER because INSERT on the ledger is granted to service_role
+-- alone, and signup does not necessarily run as that role.
+create or replace function public.credit_ledger_open_for_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+begin
+  insert into public.credit_ledger
+    (user_id, action, delta, balance_before, balance_after, reason)
+  values
+    (new.id, 'opening_balance', coalesce(new.credits_remaining, 0),
+     null, coalesce(new.credits_remaining, 0),
+     'Credits granted at signup.');
+  return new;
+end;
+$$;
+
+create trigger credit_ledger_opening_row
+  after insert on public.users
+  for each row execute function public.credit_ledger_open_for_new_user();
 
 -- ── Row level security ──
 -- Enabled with no policies: nothing reaches this table except the server

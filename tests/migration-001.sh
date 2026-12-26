@@ -57,10 +57,26 @@ su postgres -c "$PGBIN/pg_ctl -D $PGDATA -o '-p $PORT -k /tmp' -l /tmp/pg-001.lo
 sleep 3
 $PSQL -tc "select 1" >/dev/null 2>&1 || { echo "could not start Postgres; see /tmp/pg-001.log"; exit 1; }
 
-# The parts of Supabase the migration touches, and nothing else.
+# ── Supabase, as closely as it matters ──
+#
+# The first version of this setup just created three bare roles, and that
+# made the permission assertions meaningless: with no grants to begin with,
+# the migration's REVOKE was a no-op and everything "passed" because
+# nothing was ever allowed in the first place.
+#
+# Supabase grants ALL on every new table in public to anon, authenticated
+# and service_role — verified against this project's own breakdowns table —
+# and service_role carries BYPASSRLS. Both are reproduced here, because the
+# whole question the Senior PM asked is what the backend can still do after
+# the revokes, and that cannot be answered against a database that never
+# granted anything.
 $PSQL >/dev/null 2>&1 <<'SQL'
 create schema if not exists auth;
-create role anon; create role authenticated; create role service_role;
+create role anon login; create role authenticated login;
+create role service_role login bypassrls;
+alter default privileges in schema public
+  grant all on tables to anon, authenticated, service_role;
+grant usage on schema public to anon, authenticated, service_role;
 create table public.users (
   id uuid primary key default gen_random_uuid(),
   email text, credits_remaining integer);
@@ -147,6 +163,67 @@ accepted "a correction is a new row, and that still works" \
 $PSQL -c "grant update, delete on credit_ledger to service_role" >/dev/null 2>&1
 refused "  ...even after the permissions are granted back" \
   "update credit_ledger set reason='edited' where action='purchase'" "append-only"
+
+echo ""
+echo "Who may write, and who may not"
+# The Senior PM's question, and the reason the grant is explicit in the
+# migration rather than inherited: if Supabase's project defaults ever
+# change, the backend would lose INSERT, save.js would swallow the error,
+# and the ledger would silently stop recording — the exact failure this
+# table exists to end.
+accepted "the backend can write a ledger row" \
+  "set role service_role;
+   insert into credit_ledger (user_id,action,delta,balance_before,balance_after,reason)
+   values ('33333333-3333-3333-3333-333333333333','purchase',5,0,5,'as service_role');
+   reset role"
+
+refused "  ...but cannot edit one afterwards" \
+  "set role service_role;
+   update credit_ledger set reason='changed' where action='purchase'" "append-only"
+
+refused "a browser key cannot write to the ledger at all" \
+  "set role authenticated;
+   insert into credit_ledger (user_id,action,delta,balance_before,balance_after,reason)
+   values ('44444444-4444-4444-4444-444444444444','purchase',99,0,99,'should be refused')" \
+  "permission denied"
+
+refused "  ...and neither can an anonymous one" \
+  "set role anon;
+   insert into credit_ledger (user_id,action,delta,balance_before,balance_after,reason)
+   values ('55555555-5555-5555-5555-555555555555','admin_grant',99,0,99,'should be refused')" \
+  "permission denied"
+
+# TRUNCATE does not fire row-level triggers. An append-only guard written
+# FOR EACH ROW watches the whole table be emptied in one statement and
+# raises nothing. This is the assertion that found that hole.
+refused "the ledger cannot be truncated" \
+  "truncate credit_ledger" "append-only"
+
+refused "  ...not even by the backend" \
+  "set role service_role; truncate credit_ledger" "denied\|append-only"
+
+echo ""
+echo "A filmmaker who signs up tomorrow has a starting point too"
+before=$($PSQL -tAc "select count(*) from credit_ledger where action='opening_balance'")
+$PSQL -c "insert into public.users (email, credits_remaining) values ('new@example.test', 3)" >/dev/null 2>&1
+after=$($PSQL -tAc "select count(*) from credit_ledger where action='opening_balance'")
+[ "$after" = "$((before+1))" ] && ok "signing up writes exactly one opening row" \
+  || bad "signup opening row" "went from $before to $after"
+
+n=$($PSQL -tAc "select balance_after from credit_ledger l join users u on u.id=l.user_id
+                where u.email='new@example.test' and l.action='opening_balance'")
+[ "$n" = "3" ] && ok "  ...holding the credits they were given" || bad "signup balance" "got '$n'"
+
+n=$($PSQL -tAc "select reason from credit_ledger l join users u on u.id=l.user_id
+                where u.email='new@example.test'")
+echo "$n" | grep -qi "signup" && ok "  ...and saying where they came from" || bad "signup reason" "got '$n'"
+
+# The bulk insert runs before the trigger is created, so the existing four
+# must not have been given a second opening row by it.
+n=$($PSQL -tAc "select count(*) from credit_ledger l join users u on u.id=l.user_id
+                where u.email='a@example.test' and l.action='opening_balance'")
+[ "$n" = "1" ] && ok "  ...and nobody already in the ledger got a second one" \
+  || bad "duplicate opening rows" "$n for an existing user"
 
 echo ""
 echo "Nothing reads it yet, and nothing has to"
