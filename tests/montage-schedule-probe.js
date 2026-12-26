@@ -59,6 +59,7 @@ const enrich = new Function(
     }).join('\n') + '\n'
   + block(APP, 'function slateOpeningWord') + '\n'
   + block(APP, 'function slateParseHeading') + '\n'
+  + block(APP, 'function slateReadSlashHeading') + '\n'
   + block(APP, 'function slateBreakdownForSchedule') + '\n'
   + '; return slateBreakdownForSchedule;')();
 
