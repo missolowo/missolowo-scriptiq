@@ -115,6 +115,68 @@ const flashbackFinding = r => (r.findings || [])
        + 'which is why the count uses its own narrow reader');
   }
 
+  // ── Numbers that run the wrong way ──
+  //
+  // A script came through in December numbered from the end: the first
+  // scene on page one was 18, the last was 1. Slate read it correctly,
+  // top to bottom, and produced a breakdown whose numbers counted down.
+  // To a filmmaker that looks exactly like the breakdown being scrambled,
+  // and the first conclusion is that the tool is broken — an accusation
+  // neither side can settle, because they cannot see our parse and we
+  // cannot see their screenplay.
+  const orderFinding = r => (r.findings || [])
+    .filter(f => /backwards|out of sequence/i.test(f.title));
+
+  console.log('\nA script numbered from the end is named before the breakdown opens');
+  {
+    const BACKWARDS = [];
+    for (let n = 10; n >= 1; n--) BACKWARDS.push([n, 'INT. ROOM ' + n + ' - DAY']);
+    const r = await check(build(BACKWARDS));
+    const f = orderFinding(r);
+
+    ok('the panel says so', f.length === 1, JSON.stringify(r.findings));
+    ok('  ...as high, because it is what they will blame us for',
+       f.length === 1 && f[0].level === 'high');
+    ok('  ...and says the breakdown is RIGHT, not broken',
+       f.length === 1 && /nothing is out of sequence|Nothing is lost/i.test(f[0].detail),
+       'the whole purpose is to stop them concluding Slate scrambled it');
+    ok('  ...and puts the numbering in the screenplay, where it is',
+       f.length === 1 && /in the screenplay rather than in the breakdown/i.test(f[0].detail));
+  }
+
+  console.log('\nAnd stays quiet on scripts that are merely normal');
+  {
+    // Scenes get cut. 5, 7, 8 is an ordinary screenplay with scene 6
+    // omitted, and flagging it would be the false accusation this panel
+    // is careful to avoid.
+    const GAPS = [[1, 'INT. A - DAY'], [2, 'INT. B - DAY'], [5, 'INT. C - DAY'],
+                  [7, 'INT. D - DAY'], [8, 'INT. E - DAY'], [12, 'INT. F - DAY']];
+    const gaps = await check(build(GAPS));
+    ok('omitted scenes are not reported as a fault',
+       orderFinding(gaps).length === 0, JSON.stringify(gaps.findings));
+
+    // The letter is the whole reason a numbered script can take an
+    // inserted scene without renumbering the rest, so 12A must sort after
+    // 12 and before 13 rather than reading as a step backwards.
+    const ASCENES = [[1, 'INT. A - DAY'], [2, 'INT. B - DAY'],
+                     ['2A', 'INT. C - DAY'], ['2B', 'INT. D - DAY'],
+                     [3, 'INT. E - DAY'], [4, 'INT. F - DAY']];
+    const ascenes = await check(build(ASCENES));
+    ok('A-scenes are not read as going backwards',
+       orderFinding(ascenes).length === 0, JSON.stringify(ascenes.findings));
+
+    const plain2 = await check(build(PLAIN));
+    ok('an ordinary forward script is silent',
+       orderFinding(plain2).length === 0, JSON.stringify(plain2.findings));
+
+    // Three descending steps is a coincidence; a whole screenplay is not.
+    // Below five numbered scenes there is no direction to judge.
+    const TINY = [[3, 'INT. A - DAY'], [2, 'INT. B - DAY'], [1, 'INT. C - DAY']];
+    const tiny = await check(build(TINY));
+    ok('three scenes are too few to call a direction',
+       orderFinding(tiny).length === 0, JSON.stringify(tiny.findings));
+  }
+
   console.log(errs.length ? '\npage errors: ' + errs.join(' | ')
                           : '\nno page errors');
   if (errs.length) fail++;

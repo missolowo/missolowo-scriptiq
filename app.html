@@ -405,6 +405,20 @@
     color: var(--text-3); font-size: var(--t-small); line-height: 1.6;
   }
   .ws-promise strong { color: var(--text-2); font-weight: 600; }
+
+  /* A call time an AD has set by hand. Sized for a thumb, because this
+     gets adjusted on a phone at eleven at night as often as at a desk. */
+  .cs-time {
+    width: 62px; min-height: 32px; padding: 4px 6px;
+    background: #FFF; color: #2B2721;
+    border: 1px solid var(--doc-line, #C9C2B4); border-radius: 4px;
+    font-family: inherit; font-size: 13px; text-align: center;
+  }
+  .cs-time:focus { outline: none; border-color: var(--doc-gold, #9C7A2F); }
+  /* Gold, like every other "a person decided this" marker in the
+     documents. A changed call time should be findable at a glance when an
+     AD is checking their own work before sending. */
+  .cs-time[data-edited] { border-color: var(--doc-gold, #9C7A2F); font-weight: 600; }
   .auth-submit { height: var(--btn-h); background: var(--gold); color: var(--ink-0); font-weight: 600; font-size: var(--t-small); border: none; border-radius: var(--r-control); cursor: pointer; margin-top: var(--s-2); }
   .auth-submit:hover { background: var(--gold-bright); }
   .auth-note { color: var(--text-3); font-size: var(--t-small); margin-top: var(--s-4); text-align: center; }
@@ -3783,6 +3797,37 @@
       }
 
       // One sentence, used by the page and the PDF so the two cannot drift.
+      // ── What was agreed with this cast member, if anything ──
+      //
+      // Matched on cast NUMBER or CHARACTER NAME. A production manager
+      // writes whichever is in their head — "Tunke agreed two days", not
+      // "cast three agreed two days" — and 3 and Adunni are the same
+      // promise. Forcing a lookup before the field can be filled is how a
+      // field stays empty.
+      //
+      // Returns null when nobody has negotiated with this character, which
+      // is the normal case and must stay silent. A grid that flags every
+      // actor without an agreement is a grid of noise on the day it ships.
+      //
+      // Module level rather than nested inside the Day Out of Days, so it
+      // can be tested on its own. A matcher buried in a closure is a
+      // matcher nobody can prove, and this one decides whether a
+      // production manager is told they have a problem.
+      function slateAgreedDaysFor(c, deals) {
+        if (!c || !Array.isArray(deals)) return null;
+        var num = String(c.cast_number == null ? '' : c.cast_number).trim();
+        var name = String(c.character || '').trim().toLowerCase();
+        for (var i = 0; i < deals.length; i++) {
+          var who = String((deals[i] && deals[i].who) || '').trim();
+          if (!who) continue;
+          var days = deals[i].agreed_days;
+          if (typeof days !== 'number' || !isFinite(days)) continue;
+          if (num && who === num) return days;
+          if (name && who.toLowerCase() === name) return days;
+        }
+        return null;
+      }
+
       function slateContinuitySinglesNote(scenes) {
         var singles = slateContinuitySingles(scenes);
         if (!singles.length) return '';
@@ -7149,6 +7194,40 @@
         director: '', producer: '', first_ad: '', line_producer: '',
         emergency_contacts: [], department_timeline: [], crew: [],
         cast_hotel: '', crew_hotel: '', quote_of_day: '',
+        // ── What was agreed with each actor, before the board existed ──
+        //
+        // A Nollywood deal is struck on the phone and in days: you say how
+        // many, they quote a fee for those days, it is sealed. One
+        // negotiated fee for an agreed number of days — only extras are
+        // paid per day.
+        //
+        // So the number is a PROMISE, made before anything is scheduled,
+        // and Slate has until now produced schedules that spread an actor
+        // across four days with nothing anywhere saying two were agreed.
+        // The cost of that is renegotiation from a weak position, or a
+        // board compressed late with a unit already booked.
+        //
+        // This is NOT an availability calendar, and deliberately not. A
+        // production manager often cannot say when an actor is free. They
+        // can always say what they agreed, the moment they hang up.
+        //
+        // cast_deals_updated_at is beside it because a stale agreement is
+        // worse than none: the schedule prints a cast release, and a
+        // confident wrong release means recalling an actor through their
+        // agent. The freshness travels with the figure onto the page.
+        cast_deals: [], cast_deals_updated_at: '',
+        // ── Call times an AD has changed by hand ──
+        //
+        // Keyed by DAY and character, because an actor's call differs from
+        // one day to the next — keying on the character alone would put
+        // Monday's six-thirty on Friday's sheet.
+        //
+        // Kept here rather than on the generated call sheet so that they
+        // SURVIVE A REBUILD. A production manager who adjusts six call
+        // times, then rebuilds after a schedule change and loses all six,
+        // does not adjust them again — they go back to the spreadsheet
+        // they were using before Slate.
+        cast_call_overrides: {},
         safety_notes: [
           'No flip-flops or open-toe footwear on set at any time.',
           'No alcohol during working hours — before or during the shoot day.',
@@ -7732,9 +7811,170 @@
         return locs[0];
       }
 
+      // ── The dashes on a call sheet, and what they actually mean ──
+      //
+      // A real call sheet from 26 December printed eleven of them: nearest
+      // hospital, base camp, base camp maps, crew parking, all four key
+      // contacts, and every weather row. Every single one is a Production
+      // Details field the filmmaker could have filled in thirty seconds,
+      // and nothing anywhere told them so. The dash is indistinguishable
+      // from "Slate could not work this out".
+      //
+      // This is the same fault the Workspace had: the feature exists, the
+      // product does not mention it, and the person concludes it is
+      // missing. The address line below has said "add it under Production
+      // Details" since November and is the only field that does.
+      //
+      // Hospital is listed first and separately. Slate already refuses to
+      // export a call sheet with no location address, on the reasoning
+      // that the one thing a call sheet must do is tell a crew where to
+      // be. Where the nearest hospital is, is the second thing. This stops
+      // short of refusing — an AD may have it on another document, and a
+      // tool that will not let a production manager work is a tool they
+      // route around — but it is not buried in a list either.
+      var SLATE_CS_FIELDS = [
+        ['hospital',       'Nearest hospital', 'safety'],
+        ['base_camp',      'Base camp',        'logistics'],
+        ['crew_parking',   'Crew parking',     'logistics'],
+        ['catering',       'Catering',         'logistics'],
+        ['director',       'Director',         'contacts'],
+        ['producer',       'Producer',         'contacts'],
+        ['first_ad',       '1st AD',           'contacts'],
+        ['line_producer',  'Line producer',    'contacts'],
+        ['weather_high',   'Weather',          'weather'],
+        ['sunrise_sunset', 'Sunrise / sunset', 'weather']
+      ];
+
+      function slateCallsheetGaps(pd) {
+        pd = pd || {};
+        var out = { safety: [], logistics: [], contacts: [], weather: [] };
+        SLATE_CS_FIELDS.forEach(function (f) {
+          var v = pd[f[0]];
+          if (v == null || String(v).trim() === '') out[f[2]].push(f[1]);
+        });
+        return out;
+      }
+
+      function slateCallsheetGapsHtml(pd) {
+        var g = slateCallsheetGaps(pd);
+        var rest = g.logistics.concat(g.contacts, g.weather);
+        if (!g.safety.length && !rest.length) return '';
+        var html = '<div style="margin-top:14px;padding:12px 14px;border:1px solid '
+          + (g.safety.length ? 'var(--warn,#C97E3D)' : 'var(--line-1,#2E323A)')
+          + ';border-radius:8px">';
+        if (g.safety.length) {
+          html += '<div style="font-size:13px;color:var(--warn,#C97E3D);font-weight:600">'
+            + 'No nearest hospital on this call sheet.</div>'
+            + '<div style="font-size:12px;color:var(--text-2,#B5AFA3);margin-top:4px">'
+            + 'It prints as a dash, and a unit reading a dash has nowhere to go.</div>';
+        }
+        if (rest.length) {
+          html += '<div style="font-size:12px;color:var(--text-2,#B5AFA3);margin-top:'
+            + (g.safety.length ? '10' : '0') + 'px">'
+            + 'Blank on this call sheet, and printing as dashes: <strong style="color:var(--paper,#F4EFE6)">'
+            + slateEscapeHtml(rest.join(', ')) + '</strong>.</div>';
+        }
+        html += '<div style="font-size:12px;color:var(--text-3,#7D786E);margin-top:8px">'
+          + 'All of these are in Production Details. Fill them there and rebuild '
+          + 'the call sheet.</div></div>';
+        return html;
+      }
+
+      // ── A call time an AD has set by hand is the call time ──
+      //
+      // Slate staggers call times from the shooting order, which is a good
+      // first answer and never the last one. An actor is in makeup for an
+      // hour, another is driving from Ibadan, a third is wanted on set
+      // early because the director wants to rehearse. The AD knows; the
+      // scheduler cannot.
+      //
+      // ONE function, called by the screen AND by the PDF. Two places
+      // applying overrides separately is how a call sheet comes to
+      // disagree with the screen it was exported from, and the crew acts
+      // on the paper.
+      function slateCallOverrideKey(day, character) {
+        return String(day == null ? '' : day) + '|' + String(character || '').trim().toLowerCase();
+      }
+
+      function slateApplyCallOverrides(cs) {
+        if (!cs || !Array.isArray(cs.cast_call_times)) return cs;
+
+        // ── Slate's own answer is kept, untouched, forever ──
+        //
+        // This function runs again on every render, and the first version
+        // overwrote cast_call_times with the overridden values. The second
+        // render then applied overrides on top of overrides, and the
+        // generated time was gone — so CLEARING a box left the edited
+        // value in place rather than putting Slate's figure back. An
+        // undo that does not undo.
+        //
+        // The generated list is stashed once and every render builds from
+        // it, so the override is always a layer over the original rather
+        // than a replacement of it.
+        if (!Array.isArray(cs.slate_cast_generated)) {
+          cs.slate_cast_generated = cs.cast_call_times.map(function (c) {
+            var copy = {};
+            for (var k in c) if (Object.prototype.hasOwnProperty.call(c, k)) copy[k] = c[k];
+            return copy;
+          });
+        }
+
+        var pd = (typeof slateProductionDetails !== 'undefined' && slateProductionDetails) || {};
+        var ov = pd.cast_call_overrides || {};
+        cs.cast_call_times = cs.slate_cast_generated.map(function (c) {
+          var out = {};
+          for (var k in c) if (Object.prototype.hasOwnProperty.call(c, k)) out[k] = c[k];
+          var o = ov[slateCallOverrideKey(cs.shoot_day, c.character)];
+          if (!o) return out;
+          if (o.call_time) { out.call_time = o.call_time; out.slate_call_edited = true; }
+          if (o.on_set)    { out.on_set    = o.on_set;    out.slate_onset_edited = true; }
+          return out;
+        });
+        return cs;
+      }
+
+      // One delegated listener for every call-time box on the page,
+      // present or future. Bound once at load rather than re-bound on each
+      // render, because the cast list is redrawn whenever a call sheet is
+      // rebuilt and handlers attached per render accumulate.
+      //
+      // On 'change', not 'input': saving on every keystroke would write
+      // "0", "06", "06:" and "06:3" into storage on the way to 06:30, and
+      // a half-typed time briefly IS the call time.
+      document.addEventListener('change', function (ev) {
+        var el = ev.target;
+        if (!el || !el.classList || !el.classList.contains('cs-time')) return;
+        slateSetCallOverride(el.getAttribute('data-day'), el.getAttribute('data-who'),
+                             el.getAttribute('data-field'), el.value);
+        // Redrawn so the "changed" marker appears, and so clearing a box
+        // puts Slate's own figure back rather than leaving it empty.
+        if (typeof slateCallsheet !== 'undefined' && slateCallsheet) {
+          renderWorkspaceCallsheet(slateCallsheet);
+        }
+      });
+
+      // Written on every change rather than on a Save button. An AD
+      // adjusting call times at eleven at night will close the tab, and a
+      // Save they did not press is six times they have to do again.
+      function slateSetCallOverride(day, character, field, value) {
+        var pd = slateProductionDetails;
+        if (!pd) return;
+        if (!pd.cast_call_overrides) pd.cast_call_overrides = {};
+        var key = slateCallOverrideKey(day, character);
+        var rec = pd.cast_call_overrides[key] || {};
+        var v = String(value || '').trim();
+        if (v) rec[field] = v; else delete rec[field];
+        if (rec.call_time || rec.on_set) pd.cast_call_overrides[key] = rec;
+        else delete pd.cast_call_overrides[key];
+        try { localStorage.setItem(slateDetailsKey(), JSON.stringify(pd)); } catch (e) {}
+      }
+
       function renderWorkspaceCallsheet(cs) {
         var out = document.getElementById('wsCallsheetOut');
         if (!out) return;
+        // Applied before anything is drawn, so the screen shows what the
+        // PDF will carry.
+        slateApplyCallOverrides(cs);
         var scenes = cs.scenes_today || [];
         var cast = cs.cast_call_times || [];
         // Paper mode — documents are square, per the design system
@@ -7752,6 +7992,10 @@
             + (slateCallsheetAddress(cs)
                 ? ' — ' + slateCallsheetAddress(cs)
                 : ' <span style="color:#9C7A2F">— add the address under Production Details &rsaquo; Locations</span>') + '</div>'
+          // Everything else that will print as a dash, named rather than
+          // left for the filmmaker to notice on a document already at set.
+          + slateCallsheetGapsHtml(typeof slateProductionDetails !== 'undefined'
+              ? slateProductionDetails : {})
           + '<div style="margin-top:18px;font-family:monospace;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--doc-gold,#9C7A2F)">Scenes</div>'
           + scenes.map(function(s) {
                // Row names the SET (Sitting Room), not the location —
@@ -7786,8 +8030,31 @@
                 : '';
               return '<div style="padding:8px 0;border-bottom:1px solid var(--doc-line,#C9C2B4);font-size:13px"><strong style="font-family:monospace">' + (s.scene_label || (s.scene_number == null ? '—' : s.scene_number)) + '</strong> &nbsp;' + (s.int_ext || '') + '. ' + setName + ' — ' + (s.time_of_day || '') + sd + '<div style="font-size:12px;color:#4A463D">' + (s.description || '') + '</div>' + setups + bg + '</div>';                                         }).join('')
           + '<div style="margin-top:18px;font-family:monospace;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--doc-gold,#9C7A2F)">Cast Call Times</div>'
+          // Editable in place. A call time is the single most adjusted
+          // figure on a call sheet, and until now Slate's first answer was
+          // also its last one. The input carries the day, the character and
+          // which field it is, so one delegated handler serves every row.
           + cast.map(function(c) {
-              return '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--doc-line,#C9C2B4);font-size:13px"><span>' + (c.character || '') + '</span><span style="font-family:monospace">Call ' + (c.call_time || '') + ' · On set ' + (c.on_set || '') + '</span></div>';
+              var edited = c.slate_call_edited || c.slate_onset_edited;
+              function box(field, val, flagged) {
+                return '<input class="cs-time" type="text" inputmode="numeric"'
+                  + ' data-day="' + slateEscapeHtml(String(cs.shoot_day || '')) + '"'
+                  + ' data-who="' + slateEscapeHtml(c.character || '') + '"'
+                  + ' data-field="' + field + '"'
+                  + ' value="' + slateEscapeHtml(val || '') + '"'
+                  + ' aria-label="' + slateEscapeHtml((c.character || '') + ' '
+                      + (field === 'call_time' ? 'call time' : 'on set time')) + '"'
+                  + (flagged ? ' data-edited="1"' : '') + '>';
+              }
+              return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--doc-line,#C9C2B4);font-size:13px">'
+                + '<span>' + slateEscapeHtml(c.character || '')
+                + (edited ? ' <span style="font-size:11px;color:#9C7A2F">changed</span>' : '')
+                + '</span>'
+                + '<span style="font-family:monospace;white-space:nowrap">Call '
+                + box('call_time', c.call_time, c.slate_call_edited)
+                + ' · On set '
+                + box('on_set', c.on_set, c.slate_onset_edited)
+                + '</span></div>';
             }).join('')
           + (cs.production_notes && cs.production_notes.length ? '<div style="margin-top:18px;font-size:12px;color:#4A463D">' + cs.production_notes.join('<br>') + '</div>' : '')
           + '</div>';
@@ -8219,11 +8486,33 @@
           doc.text((num == null || num === 'null' || num === 'undefined') ? '—' : String(num), 15, y + 4);
         }
       
+        // ── A slugline cannot run off the page ──
+        //
+        // This drew with a single doc.text() and no width. jsPDF does not
+        // clip or complain: it draws past the right margin and the rest of
+        // the line simply is not on the paper. On 26 December a real
+        // breakdown printed "[BACK TO P" where it should have said
+        // "[BACK TO PRESENT]", and nothing anywhere reported a fault.
+        //
+        // That is the third time this shape has cost us — a section header
+        // ran past 210mm in December, an arrow printed as punctuation in
+        // November — and every time the symptom was a document that looked
+        // finished and was missing something. A breakdown sheet that loses
+        // information at the right margin is worse than one that wraps:
+        // the crew cannot tell that anything is gone.
+        //
+        // Returns the number of lines drawn, because the caller controls
+        // the gap underneath and a second line with no extra gap would
+        // print the description on top of the slugline — which is exactly
+        // the overlap the comment at the breakdown caller describes.
         function slugline(text, x) {
-         doc.setTextColor.apply(doc, SLATE_INK);
+          doc.setTextColor.apply(doc, SLATE_INK);
           doc.setFontSize(9);
           doc.setFont('courier', 'bold');
-          doc.text(text, x || 34, y + 4);
+          var left = x || 34;
+          var lines = doc.splitTextToSize(String(text == null ? '' : text), 195 - left);
+          doc.text(lines, left, y + 4);
+          return lines.length;
         }
 
         // ── The strip-board colour ──
@@ -8617,10 +8906,31 @@
           var bdMeta = (s.slate_page ? '   p.' + s.slate_page : '')
             + (bdE ? '   ' + Math.floor(bdE / 8) + ' ' + (bdE % 8) + '/8' : '')
             + (bdSd ? '   Story Day ' + bdSd : '');
-          pdf.slugline((s.int_ext || '—') + '. ' + (s.location || 'Location not specified in script') + ' — ' + (s.time_of_day || '—')
-            + bdMeta
-            + (s.scene_type ? '   [' + s.scene_type + ']' : ''));
-          pdf.gap(9);
+          // ── Do not print the same word twice on one line ──
+          //
+          // The type label exists for scenes whose type Slate DERIVED —
+          // read from a bracket elsewhere, or from an unbracketed "BACK TO
+          // PRESENT" written into the heading's tail. When the script's own
+          // heading already says it, the label repeats it.
+          //
+          // Scene 8 of WHEN LOVE FINDS YOU printed
+          //   INT. Sikira's Sitting Room — NIGHT (BACK TO PRESENT)
+          //     p.5  0 3/8  Story Day 1  [BACK TO PRESENT]
+          // which is about a hundred characters where eighty-four fit, so
+          // the duplicate pushed the line off the page and was itself cut
+          // in half. A flashback scene fits only because it carries no
+          // story day; the return does, and the return is the longest
+          // label in the vocabulary.
+          var bdHead = (s.int_ext || '—') + '. '
+            + (s.location || 'Location not specified in script')
+            + ' — ' + (s.time_of_day || '—');
+          var bdType = String(s.scene_type || '');
+          var bdSaysItAlready = bdType
+            && bdHead.toUpperCase().indexOf(bdType.toUpperCase()) !== -1;
+          var bdLines = pdf.slugline(bdHead + bdMeta
+            + (bdType && !bdSaysItAlready ? '   [' + bdType + ']' : ''));
+          // 9 for the first line, 4 for each line the slugline wrapped to.
+          pdf.gap(9 + (bdLines - 1) * 4);
           // AFTER the gap, never before it. slugline() draws at y+4 and
           // leaves y where it was — the caller moves it on. Writing the note
           // first put it on the same lines as the slugline, so one tester's
@@ -9120,7 +9430,7 @@
             // quarter of it.
             var schSetup = (sc.montage_setup && sc.montage_setups)
               ? '   part ' + sc.montage_setup + ' of ' + sc.montage_setups : '';
-            pdf.slugline((sc.int_ext || '\u2014') + ' \u00b7 ' + slateDayNightCode(sc.time_of_day) + '   ' + schSet + schLen
+            var schLines = pdf.slugline((sc.int_ext || '\u2014') + ' \u00b7 ' + slateDayNightCode(sc.time_of_day) + '   ' + schSet + schLen
               + (schSd ? '   SD ' + schSd : '')
               + schSetup
               + (sc.scene_type ? '   [' + sc.scene_type + ']' : ''));
@@ -9139,7 +9449,13 @@
             // The call sheet is different and does print it: there the
             // question is which setups are today's, and the beat text is
             // the answer.
-            pdf.gap(9);
+            //
+            // Plus 4 per wrapped line. The overlap described above is
+            // exactly what a second slugline line with a fixed gap would
+            // reintroduce — this row carries a set name, a length, a story
+            // day, a setup marker and a type label, so it is the row most
+            // likely to need two.
+            pdf.gap(9 + (schLines - 1) * 4);
             if (sc.description) pdf.body(sc.description, 34, 130);
             pdf.gap(1);
             pdf.labelledList('Cast', sc.cast_required || sc.cast);
@@ -9172,9 +9488,9 @@
           pdf.gap(4);
           slateUnsched.forEach(function (sc) {
             pdf.check(20);
-            pdf.slugline((sc.scene_number == null ? '#' + sc.scene_index : String(sc.scene_number))
+            var scLines = pdf.slugline((sc.scene_number == null ? '#' + sc.scene_index : String(sc.scene_number))
               + '   ' + (sc.int_ext || '—') + ' · ' + (sc.time_of_day || '—'), 15);
-            pdf.gap(9);
+            pdf.gap(9 + (scLines - 1) * 4);
             var who = (sc.cast_required || []).join(' · ');
             pdf.body(who ? 'Cast: ' + who : 'No cast listed for this scene.', 15, 175);
             pdf.gap(2);
@@ -9191,11 +9507,14 @@
             // days_required list can wrap to a second line. check(12) let a row
             // start too near the bottom and run off the page.
             pdf.check(24);
-            pdf.slugline((c.cast_number ? c.cast_number + '.  ' : '') + (c.character || ''), 15);
+            var cLines = pdf.slugline((c.cast_number ? c.cast_number + '.  ' : '') + (c.character || ''), 15);
             // gap(9), not gap(6). slugline draws at y+4, so six units leaves
             // two between baselines and the line below printed through the
             // actor's name. Every other caller of slugline already uses 9.
-            pdf.gap(9);
+            // Plus 4 per wrapped line, since slugline can now wrap rather
+            // than run off the page: a very long character name would
+            // otherwise reintroduce the overlap this comment describes.
+            pdf.gap(9 + (cLines - 1) * 4);
             // An actor who appears only in unscheduled scenes has no days at
             // all. "Days required:   ·   Release: Day —" reads as a bug; say
             // what is actually true, because this is the one person nobody
@@ -9231,12 +9550,60 @@
           });
           if (!roster.length || !days.length) return;
 
+          var pdDeals = (slateProductionDetails && slateProductionDetails.cast_deals) || [];
+          function slateAgreedFor(c) { return slateAgreedDaysFor(c, pdDeals); }
+          // Computed ONCE, here, and not inside the row mapper below. That
+          // mapper runs again for every block of day columns, so a schedule
+          // longer than one block would have recorded each overrun twice
+          // and told a production manager they had two problems where they
+          // have one.
+          var slateOverruns = [], slateSpreads = [];
+          roster.forEach(function (c) {
+            var agreed = slateAgreedFor(c);
+            if (agreed == null) return;
+            var dr = (c.days_required || []).slice().sort(function (x, y) { return x - y; });
+            var work = dr.length;
+            var span = dr.length ? (dr[dr.length - 1] - dr[0] + 1) : 0;
+
+            if (work > agreed) {
+              slateOverruns.push({
+                cast_number: c.cast_number, character: c.character,
+                agreed: agreed, scheduled: work
+              });
+              return;   // One problem, one sentence. The overrun is the bigger one.
+            }
+
+            // ── The deal is kept and the actor is still tied up ──
+            //
+            // Agreed two days, scheduled on days 1 and 4: two working days,
+            // so the fee is honoured and nothing is owed. But that actor
+            // must hold four days open for a production they are fitting
+            // around two others, and the days between are days they cannot
+            // sell. That is how a cast member is lost between the deal and
+            // the shoot — not over money, over time.
+            //
+            // Reported quietly and separately. It is not a fault, it is a
+            // fact about the board that an AD can usually fix by moving
+            // one scene, and the H column has been showing the same thing
+            // in a notation that does not say why it matters.
+            if (span > agreed) {
+              slateSpreads.push({
+                cast_number: c.cast_number, character: c.character,
+                agreed: agreed, work: work, span: span, held: span - work
+              });
+            }
+          });
+
           var totalDays = days.length;
           // 180mm of usable width, less the label and total columns, decides
           // how many day columns fit. A long schedule is split into blocks
           // the way a printed Day Out of Days always has been, rather than
           // squeezed until the cells are unreadable.
-          var LABEL_W = 47, TOTALS_W = 33, DAY_W = 10;
+          // 44, not 33: the Agreed column is paid for out of the day
+          // columns, which drops a block from ten days to eight. A printed
+          // Day Out of Days has always been split into blocks, and eight
+          // readable columns beat ten that answer a different question.
+          var LABEL_W = 47, TOTALS_W = 44, DAY_W = 10;
           var perBlock = Math.max(1, Math.floor((180 - LABEL_W - TOTALS_W) / DAY_W));
 
           pdf.sectionHeader('Day Out of Days');
@@ -9252,6 +9619,10 @@
                         { label: 'Character', width: 38, bold: true }];
             block.forEach(function (d) { cols.push({ label: String(d), width: DAY_W, align: 'right' }); });
             cols.push({ label: 'W', width: 11, align: 'right', gold: true });
+            // Beside W, not beside Tot. The comparison a production manager
+            // is making is days worked against days agreed, and two numbers
+            // compared across three other columns is not a comparison.
+            cols.push({ label: 'Agr', width: 11, align: 'right' });
             cols.push({ label: 'H', width: 11, align: 'right' });
             cols.push({ label: 'Tot', width: 11, align: 'right', gold: true });
 
@@ -9270,7 +9641,10 @@
               });
               var work = dr.length;
               var span = finish - start + 1;
-              row.push(work, span - work, span);
+              // work is the schedule's answer and has been all along. The
+              // only new thing here is the number to compare it against.
+              var agreed = slateAgreedFor(c);
+              row.push(work, agreed == null ? '·' : agreed, span - work, span);
               return row;
             });
 
@@ -9280,6 +9654,68 @@
             }
             pdf.table(cols, rows);
             pdf.gap(6);
+          }
+
+          // ── The promise, and whether the board keeps it ──
+          //
+          // A sentence per overrun rather than a marker in the cell. The
+          // cell says a number is wrong; the sentence says what was agreed,
+          // what the schedule does, and with whom — which is what a
+          // production manager needs in order to pick up the phone or move
+          // a scene.
+          //
+          // Printed only when there is something to print. A standing
+          // "no overruns" line on every schedule is a line nobody reads by
+          // the third one, and then the day it changes they do not read it
+          // either.
+          if (slateOverruns.length) {
+            pdf.gap(2);
+            slateOverruns.forEach(function (o) {
+              pdf.annotation(
+                (o.cast_number ? 'Cast ' + o.cast_number + ' · ' : '')
+                + (o.character || 'This cast member')
+                + ' was agreed for ' + o.agreed + ' day' + (o.agreed === 1 ? '' : 's')
+                + '. This schedule gives ' + (o.character ? 'them' : 'them') + ' '
+                + o.scheduled + '.');
+              pdf.gap(2);
+            });
+          }
+
+          // The quieter one. Said after the overruns, because an actor who
+          // is owed days is a bigger problem than an actor who is tied up,
+          // and a production manager reading two kinds of sentence should
+          // meet the expensive one first.
+          if (slateSpreads.length) {
+            pdf.gap(2);
+            slateSpreads.forEach(function (sp) {
+              pdf.annotation(
+                (sp.cast_number ? 'Cast ' + sp.cast_number + ' · ' : '')
+                + (sp.character || 'This cast member')
+                + ' works ' + sp.work + ' day' + (sp.work === 1 ? '' : 's')
+                + ' of the ' + sp.agreed + ' agreed, but across ' + sp.span
+                + ' days — ' + sp.held + ' day' + (sp.held === 1 ? '' : 's')
+                + ' held. The fee is not affected; their time is.');
+              pdf.gap(2);
+            });
+          }
+
+          // ── How old is the number the sentence above is based on? ──
+          //
+          // A cast release printed from a six-week-old agreement is a
+          // confident wrong answer, and recalling a released actor is a
+          // renegotiation from the weakest position a production manager
+          // ever occupies. The date travels onto the page with the figure
+          // rather than sitting in a settings screen nobody opens.
+          var pdWhen = slateProductionDetails && slateProductionDetails.cast_deals_updated_at;
+          if (pdDeals.length && pdWhen) {
+            var W = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            var wd = new Date(pdWhen);
+            if (!isNaN(wd.getTime())) {
+              pdf.annotation('Cast agreements last updated '
+                + wd.getDate() + ' ' + W[wd.getMonth()] + ' ' + wd.getFullYear()
+                + '. Agreed days are what was negotiated, not what anyone is free for.');
+              pdf.gap(3);
+            }
           }
 
           // An actor with no shoot day cannot appear in a grid of shoot days,
@@ -9416,6 +9852,16 @@
             + 'again. Slate never guesses an address.');
           return;
         }
+        // AFTER the guards, not before them. The refusals above exist to
+        // stop a wrong document leaving the building, and there is no
+        // sense editing one we are about to refuse.
+        //
+        // Through the SAME function the screen uses. The screen and the
+        // paper disagreeing about a call time is the worst version of this
+        // feature: the AD checks the screen, sends the PDF, and the unit
+        // arrives at the one time nobody chose.
+        slateApplyCallOverrides(slateCallsheet);
+
         window.slateActiveScript = await slatePrepareFont(slateCallsheet);
         var cs = slateCallsheet;
         var pd = slateProductionDetails || {};
@@ -9704,10 +10150,10 @@
           // Short form here because the call sheet row is tight and the
           // people reading it already know what SD means.
           var csSd = slateStoryDay(s.story_day);
-          pdf.slugline((s.int_ext || '\u2014') + ' \u00b7 ' + slateDayNightCode(s.time_of_day) + '   ' + csSet
+          var csLines = pdf.slugline((s.int_ext || '\u2014') + ' \u00b7 ' + slateDayNightCode(s.time_of_day) + '   ' + csSet
             + (csSd ? '   SD ' + csSd : '')
             + (s.scene_type ? '   [' + s.scene_type + ']' : ''));
-          pdf.gap(9);
+          pdf.gap(9 + (csLines - 1) * 4);
           if (s.description) pdf.body(s.description, 34, 130);
           pdf.labelledList('Cast', s.cast);
           // Background belongs on the document the floor carries.
@@ -10019,6 +10465,33 @@
           var parts = line.split('|');
           return { role: (parts[0] || '').trim(), name: (parts[1] || '').trim(), phone: (parts[2] || '').trim() };
         });
+        // ── Cast agreements ──
+        //
+        // Matched on cast number OR character name, because a production
+        // manager fresh off the phone thinks "Tunke agreed two days", not
+        // "cast three agreed two days". Forcing them to look up a number
+        // first is how a field stays empty.
+        //
+        // A line with no usable number is dropped rather than stored as
+        // zero. Zero agreed days would read as "this actor was booked for
+        // nothing" and flag every day they work as an overrun.
+        var prevDeals = JSON.stringify(pd.cast_deals || []);
+        pd.cast_deals = g('pdCastDeals').split('\n').filter(Boolean).map(function (line) {
+          var parts = line.split('|');
+          var days = parseInt((parts[1] || '').replace(/[^0-9]/g, ''), 10);
+          return {
+            who: (parts[0] || '').trim(),
+            agreed_days: isNaN(days) ? null : days,
+            note: (parts[2] || '').trim()
+          };
+        }).filter(function (d) { return d.who && d.agreed_days !== null; });
+        // Stamped only when something actually changed. Re-saving the rest
+        // of the production details must not make a six-week-old agreement
+        // look like it was confirmed this morning — which is the whole
+        // reason the date is printed.
+        if (JSON.stringify(pd.cast_deals) !== prevDeals) {
+          pd.cast_deals_updated_at = new Date().toISOString();
+        }
         var notes = g('pdSafety');
         if (notes) pd.safety_notes = notes.split('\n').filter(Boolean);
         try { localStorage.setItem(slateDetailsKey(), JSON.stringify(pd)); } catch (e) {}
@@ -10094,6 +10567,18 @@
           + group('Crew List', area('pdCrew', 'One per line — Role | Name | Phone',
               (pd.crew || []).map(function(m) { return [m.role, m.name, m.phone].join(' | '); }).join('\n'),
               'DP | Segun Adewale | 0803 000 1111\n1st AC | Yemi Kolawole | 0803 222 4444', 6), 320)
+          // Days agreed, not dates free. A production manager off the phone
+          // knows "two days"; they often cannot say which two. The grid
+          // compares this against what the schedule actually assigns.
+          + group('Cast Agreements', area('pdCastDeals',
+              'One per line — Cast number or character | Days agreed | Note. '
+              + 'Slate compares this with the days the schedule gives them.',
+              (pd.cast_deals || []).map(function (d) {
+                return [d.who, d.agreed_days, d.note].filter(function (v) {
+                  return v !== '' && v != null;
+                }).join(' | ');
+              }).join('\n'),
+              '3 | 2\nAdunni | 4 | flying in on the 29th', 5), 320)
           + group('Hotels',
               field('pdCastHotel', 'Cast hotel', pd.cast_hotel, 'Name, address')
             + field('pdCrewHotel', 'Crew hotel', pd.crew_hotel, 'Name, address'))
@@ -10397,6 +10882,74 @@
         if (dupes.length) {
           findings.push({ level: 'high', title: dupes.length + ' duplicate scene number' + (dupes.length > 1 ? 's' : ''),
             detail: 'Scene ' + dupes.slice(0, 6).join(', ') + (dupes.length > 6 ? '…' : '') + ' appear more than once.' });
+        }
+
+        // ── Do the numbers run the way the script does? ──
+        //
+        // A script came through in December numbered from the end: the
+        // first scene on page one was 18, the last was 1. Slate read it
+        // correctly — top to bottom, in script order — and produced a
+        // breakdown whose numbers counted down. To the filmmaker that
+        // looks exactly like the breakdown being scrambled, and the first
+        // conclusion is that the tool is broken.
+        //
+        // Telling them before they open the document costs one sentence
+        // and saves an accusation neither side can resolve: they cannot
+        // see our parse and we cannot see their screenplay.
+        //
+        // Gaps are NOT reported. Scenes get omitted — 5, 7, 8 is a normal
+        // script with scene 6 cut — and flagging that would be the false
+        // accusation this panel is careful to avoid.
+        var slateNumOrder = [];
+        scenes.forEach(function (s) {
+          if (!s.number) return;
+          // 12A sorts after 12 and before 13. The letter is the whole
+          // reason a numbered script can have scenes inserted without
+          // renumbering the rest, so it has to sort, not be stripped.
+          var m = String(s.number).match(/^(\d+)\s*([A-Za-z]*)$/);
+          if (!m) return;
+          slateNumOrder.push(parseInt(m[1], 10)
+            + (m[2] ? (m[2].toUpperCase().charCodeAt(0) - 64) / 100 : 0));
+        });
+
+        // Five is the floor for judging a direction. Three scenes
+        // descending is a coincidence; a whole screenplay is not.
+        if (slateNumOrder.length >= 5) {
+          var up = 0, down = 0, backSteps = [];
+          for (var oi = 1; oi < slateNumOrder.length; oi++) {
+            var delta = slateNumOrder[oi] - slateNumOrder[oi - 1];
+            if (delta > 0) up++;
+            else if (delta < 0) { down++; backSteps.push(oi); }
+          }
+
+          if (down > up) {
+            findings.push({ level: 'high',
+              title: 'Scene numbers run backwards',
+              detail: 'The numbers in this screenplay count DOWN as the story goes '
+                + 'on — the first scene is numbered ' + slateNumOrder[0]
+                + ' and the last is ' + slateNumOrder[slateNumOrder.length - 1]
+                + '. Slate has read the script in the order it is written, which '
+                + 'is correct, so your breakdown is in story order with numbers '
+                + 'that descend. Nothing is lost and nothing is out of sequence. '
+                + 'If that is not what you expected, the numbering is in the '
+                + 'screenplay rather than in the breakdown.' });
+          } else if (down && down <= 3) {
+            // A handful of steps backwards in an otherwise forward script.
+            // Usually a heading we misread, occasionally a real mistake —
+            // so it is reported as something to look at, not as a fault.
+            findings.push({ level: 'medium',
+              title: down + ' scene number' + (down > 1 ? 's' : '') + ' out of sequence',
+              detail: 'Most of this screenplay numbers forwards, but '
+                + (down > 1 ? 'these scenes come' : 'this scene comes')
+                + ' after a higher number: '
+                + backSteps.slice(0, 4).map(function (i) {
+                    return String(slateNumOrder[i]).replace(/\.0*(\d\d)$/, function (x, n) {
+                      return String.fromCharCode(64 + parseInt(n, 10));
+                    });
+                  }).join(', ')
+                + '. Worth a look — either the heading above it was written '
+                + 'differently from the rest, or the number is a typo.' });
+          }
         }
 
          // Headings we could not read at all. A misspelled INT/EXT word means
