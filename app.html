@@ -2019,10 +2019,50 @@
         '^[ \\t]*(?:' + SLATE_NUM + ')[ \\t]*([0-9][0-9A-Za-z.\\-]*)[.):]?[ \\t]*'
         + '(?:\\(?[ \\t]*((?:' + SLATE_SCENE_MARKER + ')[^)\\n]*?)[ \\t]*\\)?)?[ \\t]*$';
 
-      // A heading is either an INT/EXT word, or a SCENE word followed by a number.
+      // A heading is either an INT/EXT word, or a SCENE word followed by a
+      // number — UNLESS that number's own slug is on the line below it.
+      //
+      // Branch B, the bare "SCENE 12", exists for Korean and Japanese, which
+      // write the number AS the heading and put no INT/EXT word anywhere. It
+      // is right for those and it stays.
+      //
+      // But a script can write BOTH, on consecutive lines:
+      //
+      //     SCENE2
+      //     INTERIOR/NIGHT/OWOLABI'S BEDROOM
+      //
+      // and then both branches fire, two lines apart, and ONE scene is cut
+      // into TWO. The first half holds nothing but the slug line, so the
+      // model has nothing to report for it and it comes back empty; the
+      // second half holds all the action but arrives after the number has
+      // already been spent, so it comes back with no number at all.
+      //
+      // Measured on IRIRI, 26 December: 122 scene starts for a 63-scene
+      // script, 57 of them a number line immediately above its own slug. Its
+      // breakdown had 27 empty scenes and 28 unnumbered ones — not scenes
+      // the model failed on, but scenes cut in half. Scenes go to the model
+      // four per request, so it was also sent as ~31 requests instead of
+      // ~16: the filmmaker paid one credit and about double the cost under
+      // it.
+      //
+      // The fix is a refusal, not a new reader. When the next content line
+      // is a slug, branch B declines and the slug opens the scene instead,
+      // carrying the number down with it — which is exactly the one-line
+      // "SCENE 2 INT. ..." shape that headingRe below already reads, and has
+      // read correctly for months. Nothing new parses the pair; it is funnelled
+      // into the path that is already tested.
+      //
+      // The lookahead costs nothing where branch B is genuinely the whole
+      // heading: a Korean script has no slug on the next line, so it never
+      // fires. Blank lines between the two are stepped over; a line of ACTION
+      // between them is not, because then the number really did stand alone.
       var slateHeadingSrc =
         '(?:(?:[0-9]+(?:[.\\-][0-9A-Za-z]+)*[A-Za-z]?[.)]?[ \\t]*)?(?:' + SLATE_HEAD + ')(?![А-Яа-яA-Za-zİıŞşĞğÇçÖöÜü])'
-        + '|(?:' + SLATE_NUM + ')[ \\t]*[0-9])';
+        + '|(?:' + SLATE_NUM + ')[ \\t]*[0-9]'
+        + '(?![^\\n]*\\r?\\n(?:[ \\t]*\\r?\\n)*[ \\t]*'
+        + '(?:[0-9]+(?:[.\\-][0-9A-Za-z]+)*[A-Za-z]?[.)]?[ \\t]*)?(?:' + SLATE_HEAD + ')'
+        + '(?![А-Яа-яA-Za-zİıŞşĞğÇçÖöÜü]))'
+        + ')';
 
       // ── DERIVE, DON'T ASK: remember the scene numbers we hand to the model ──
       // The splitter can see every scene number in the script. Until now it
