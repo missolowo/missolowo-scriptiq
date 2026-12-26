@@ -92,4 +92,5 @@ console.log('  node tests/firstrun-browser.js what a filmmaker meets the first t
 console.log('  node tests/notfound-browser.js a dead link lands somewhere that looks like Slate');
 console.log('  node tests/authui-browser.js   the password toggle, measured in a browser');
 console.log('  node tests/footer-width.js    the page footer still fits on the page (needs jspdf)');
+console.log('  node tests/slugline-width.js  a slugline wraps rather than running off the page (needs jspdf)');
 process.exit(failed ? 1 : 0);

@@ -8219,11 +8219,33 @@
           doc.text((num == null || num === 'null' || num === 'undefined') ? '—' : String(num), 15, y + 4);
         }
       
+        // ── A slugline cannot run off the page ──
+        //
+        // This drew with a single doc.text() and no width. jsPDF does not
+        // clip or complain: it draws past the right margin and the rest of
+        // the line simply is not on the paper. On 26 December a real
+        // breakdown printed "[BACK TO P" where it should have said
+        // "[BACK TO PRESENT]", and nothing anywhere reported a fault.
+        //
+        // That is the third time this shape has cost us — a section header
+        // ran past 210mm in December, an arrow printed as punctuation in
+        // November — and every time the symptom was a document that looked
+        // finished and was missing something. A breakdown sheet that loses
+        // information at the right margin is worse than one that wraps:
+        // the crew cannot tell that anything is gone.
+        //
+        // Returns the number of lines drawn, because the caller controls
+        // the gap underneath and a second line with no extra gap would
+        // print the description on top of the slugline — which is exactly
+        // the overlap the comment at the breakdown caller describes.
         function slugline(text, x) {
-         doc.setTextColor.apply(doc, SLATE_INK);
+          doc.setTextColor.apply(doc, SLATE_INK);
           doc.setFontSize(9);
           doc.setFont('courier', 'bold');
-          doc.text(text, x || 34, y + 4);
+          var left = x || 34;
+          var lines = doc.splitTextToSize(String(text == null ? '' : text), 195 - left);
+          doc.text(lines, left, y + 4);
+          return lines.length;
         }
 
         // ── The strip-board colour ──
@@ -8617,10 +8639,31 @@
           var bdMeta = (s.slate_page ? '   p.' + s.slate_page : '')
             + (bdE ? '   ' + Math.floor(bdE / 8) + ' ' + (bdE % 8) + '/8' : '')
             + (bdSd ? '   Story Day ' + bdSd : '');
-          pdf.slugline((s.int_ext || '—') + '. ' + (s.location || 'Location not specified in script') + ' — ' + (s.time_of_day || '—')
-            + bdMeta
-            + (s.scene_type ? '   [' + s.scene_type + ']' : ''));
-          pdf.gap(9);
+          // ── Do not print the same word twice on one line ──
+          //
+          // The type label exists for scenes whose type Slate DERIVED —
+          // read from a bracket elsewhere, or from an unbracketed "BACK TO
+          // PRESENT" written into the heading's tail. When the script's own
+          // heading already says it, the label repeats it.
+          //
+          // Scene 8 of WHEN LOVE FINDS YOU printed
+          //   INT. Sikira's Sitting Room — NIGHT (BACK TO PRESENT)
+          //     p.5  0 3/8  Story Day 1  [BACK TO PRESENT]
+          // which is about a hundred characters where eighty-four fit, so
+          // the duplicate pushed the line off the page and was itself cut
+          // in half. A flashback scene fits only because it carries no
+          // story day; the return does, and the return is the longest
+          // label in the vocabulary.
+          var bdHead = (s.int_ext || '—') + '. '
+            + (s.location || 'Location not specified in script')
+            + ' — ' + (s.time_of_day || '—');
+          var bdType = String(s.scene_type || '');
+          var bdSaysItAlready = bdType
+            && bdHead.toUpperCase().indexOf(bdType.toUpperCase()) !== -1;
+          var bdLines = pdf.slugline(bdHead + bdMeta
+            + (bdType && !bdSaysItAlready ? '   [' + bdType + ']' : ''));
+          // 9 for the first line, 4 for each line the slugline wrapped to.
+          pdf.gap(9 + (bdLines - 1) * 4);
           // AFTER the gap, never before it. slugline() draws at y+4 and
           // leaves y where it was — the caller moves it on. Writing the note
           // first put it on the same lines as the slugline, so one tester's
@@ -9120,7 +9163,7 @@
             // quarter of it.
             var schSetup = (sc.montage_setup && sc.montage_setups)
               ? '   part ' + sc.montage_setup + ' of ' + sc.montage_setups : '';
-            pdf.slugline((sc.int_ext || '\u2014') + ' \u00b7 ' + slateDayNightCode(sc.time_of_day) + '   ' + schSet + schLen
+            var schLines = pdf.slugline((sc.int_ext || '\u2014') + ' \u00b7 ' + slateDayNightCode(sc.time_of_day) + '   ' + schSet + schLen
               + (schSd ? '   SD ' + schSd : '')
               + schSetup
               + (sc.scene_type ? '   [' + sc.scene_type + ']' : ''));
@@ -9139,7 +9182,13 @@
             // The call sheet is different and does print it: there the
             // question is which setups are today's, and the beat text is
             // the answer.
-            pdf.gap(9);
+            //
+            // Plus 4 per wrapped line. The overlap described above is
+            // exactly what a second slugline line with a fixed gap would
+            // reintroduce — this row carries a set name, a length, a story
+            // day, a setup marker and a type label, so it is the row most
+            // likely to need two.
+            pdf.gap(9 + (schLines - 1) * 4);
             if (sc.description) pdf.body(sc.description, 34, 130);
             pdf.gap(1);
             pdf.labelledList('Cast', sc.cast_required || sc.cast);
@@ -9172,9 +9221,9 @@
           pdf.gap(4);
           slateUnsched.forEach(function (sc) {
             pdf.check(20);
-            pdf.slugline((sc.scene_number == null ? '#' + sc.scene_index : String(sc.scene_number))
+            var scLines = pdf.slugline((sc.scene_number == null ? '#' + sc.scene_index : String(sc.scene_number))
               + '   ' + (sc.int_ext || '—') + ' · ' + (sc.time_of_day || '—'), 15);
-            pdf.gap(9);
+            pdf.gap(9 + (scLines - 1) * 4);
             var who = (sc.cast_required || []).join(' · ');
             pdf.body(who ? 'Cast: ' + who : 'No cast listed for this scene.', 15, 175);
             pdf.gap(2);
@@ -9191,11 +9240,14 @@
             // days_required list can wrap to a second line. check(12) let a row
             // start too near the bottom and run off the page.
             pdf.check(24);
-            pdf.slugline((c.cast_number ? c.cast_number + '.  ' : '') + (c.character || ''), 15);
+            var cLines = pdf.slugline((c.cast_number ? c.cast_number + '.  ' : '') + (c.character || ''), 15);
             // gap(9), not gap(6). slugline draws at y+4, so six units leaves
             // two between baselines and the line below printed through the
             // actor's name. Every other caller of slugline already uses 9.
-            pdf.gap(9);
+            // Plus 4 per wrapped line, since slugline can now wrap rather
+            // than run off the page: a very long character name would
+            // otherwise reintroduce the overlap this comment describes.
+            pdf.gap(9 + (cLines - 1) * 4);
             // An actor who appears only in unscheduled scenes has no days at
             // all. "Days required:   ·   Release: Day —" reads as a bug; say
             // what is actually true, because this is the one person nobody
@@ -9704,10 +9756,10 @@
           // Short form here because the call sheet row is tight and the
           // people reading it already know what SD means.
           var csSd = slateStoryDay(s.story_day);
-          pdf.slugline((s.int_ext || '\u2014') + ' \u00b7 ' + slateDayNightCode(s.time_of_day) + '   ' + csSet
+          var csLines = pdf.slugline((s.int_ext || '\u2014') + ' \u00b7 ' + slateDayNightCode(s.time_of_day) + '   ' + csSet
             + (csSd ? '   SD ' + csSd : '')
             + (s.scene_type ? '   [' + s.scene_type + ']' : ''));
-          pdf.gap(9);
+          pdf.gap(9 + (csLines - 1) * 4);
           if (s.description) pdf.body(s.description, 34, 130);
           pdf.labelledList('Cast', s.cast);
           // Background belongs on the document the floor carries.
