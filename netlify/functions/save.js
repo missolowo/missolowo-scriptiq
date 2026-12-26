@@ -178,6 +178,43 @@ exports.handler = async function (event) {
             const charge = await slateChargeCredit(supabase, user.id);
             if (charge.ok) {
               creditsAfter = charge.balance;
+
+              // ── The ledger ──
+              //
+              // Written AFTER the credit is taken, and deliberately not
+              // guarding it. The ledger is a record, not a gate: if this
+              // insert fails, the filmmaker has their breakdown and we
+              // have a gap in the history, which is the right way round.
+              // Refusing to deliver a paid-for document because an audit
+              // row would not write would be a worse product and a worse
+              // trade.
+              //
+              // delta is computed rather than hardcoded to -1, so that a
+              // balance moving by anything other than one credit shows up
+              // in the ledger as what actually happened instead of what
+              // was assumed. balance_before is null when the old balance
+              // is not a number — some rows predate the column's default,
+              // and the table would rather record "unknown" than a guess.
+              try {
+                const had = typeof user.credits_remaining === 'number'
+                  ? user.credits_remaining : null;
+                await supabase.from('credit_ledger').insert({
+                  user_id: user.id,
+                  production_id,
+                  action: 'breakdown_charge',
+                  delta: had === null ? -1 : (charge.balance - had),
+                  balance_before: had,
+                  balance_after: charge.balance,
+                  reason: 'Scene breakdown stored'
+                });
+              } catch (e) {
+                // Includes the duplicate-key case, which is not an error
+                // worth alarming over: the unique index on production_id
+                // is what stops a retried save writing the same charge
+                // twice, and it doing its job looks exactly like this.
+                console.error('[Slate] Credit taken but not recorded in the '
+                  + 'ledger for production ' + production_id + ': ' + e.message);
+              }
             } else {
               // The claim is deliberately NOT released. Releasing it
               // would let a re-save charge for a breakdown already

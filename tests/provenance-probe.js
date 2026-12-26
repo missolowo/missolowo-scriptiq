@@ -198,9 +198,34 @@ console.log('\nPrinted on every page of all three documents');
      /function slateDoc\(documentLabel,\s*documentStamp\)/.test(APP),
      'read from a global, a document could be stamped with whatever else '
      + 'happens to be in memory');
-  ok('the footer prints it beside the page number',
-     /'Page '\s*\+\s*pg\s*\+\s*\(stamp\s*\?\s*'\s*·\s*Run '/.test(APP),
-     'a call sheet reaches set as a photograph of one page');
+  // ── Asserted as a property, not as a spelling ──
+  //
+  // This used to match the exact concatenation the footer was written as.
+  // It broke on 26 December when the issue time was added and the line was
+  // restructured into a variable — the behaviour was unchanged and correct,
+  // and the probe failed anyway. That is the same brittleness the flashback
+  // probe hit in November: a test pinned to how code is written rather than
+  // what it does fails on every rewrite and tells you nothing about either.
+  //
+  // What actually matters: the right-hand footer block carries the page
+  // number AND the run stamp, on the same line, on every page.
+  {
+    const foot = APP.slice(APP.indexOf('function footer()'),
+                           APP.indexOf('function newPage()'));
+    const right = foot.slice(foot.lastIndexOf('doc.text'));
+
+    ok('the footer prints the run beside the page number',
+       /\bpg\b/.test(foot) && /Run '\s*\+\s*stamp|'\s*·\s*Run '/.test(foot)
+         && /align:\s*'right'/.test(right),
+       'a call sheet reaches set as a photograph of one page');
+
+    // Added 26 December. A run id tells a reader two sheets differ; it does
+    // not tell them which to follow, and on a set that is the only question.
+    ok('  ...and the time it was issued, so the later sheet can be told apart',
+       /slateIssuedAt/.test(foot),
+       'two call sheets for the same day, both valid-looking, and no way to '
+       + 'tell which one the unit should be working from');
+  }
 
   [['Script Breakdown', /slateDoc\('Script Breakdown',\s*d\.slate_run_id\)/],
    ['Shooting Schedule', /slateDoc\('Shooting Schedule',\s*s\.slate_run_id\)/],

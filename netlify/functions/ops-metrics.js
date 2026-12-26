@@ -175,6 +175,52 @@ async function slateHealthSignals(supabase, windows) {
     out.story_day = null;
   }
 
+  // 3. DOES THE LEDGER STILL AGREE WITH THE BALANCE?
+  //
+  // The credit ledger is record-only to begin with: users.credits_remaining
+  // stays the operational number and the ledger is the history beside it.
+  // That is the cautious choice, and its one cost is that the two can drift
+  // apart without anything noticing — which is the same shape of silence
+  // that let thirteen charged-but-undelivered runs sit for six months.
+  //
+  // So the drift is measured rather than hoped about. For each filmmaker
+  // the ledger's deltas should sum to exactly what they hold.
+  //
+  // null, never 0, when it cannot be read. Before the migration runs this
+  // table does not exist and the query fails — "we could not look" and
+  // "nothing is wrong" must not arrive looking the same, because a monitor
+  // reporting zero while blind is worse than no monitor.
+  const ledger = await ids('credit_ledger', 'user_id,delta');
+  const holders = await ids('users', 'id,credits_remaining');
+
+  if (ledger && holders) {
+    const summed = {};
+    ledger.forEach(r => {
+      summed[r.user_id] = (summed[r.user_id] || 0) + (Number(r.delta) || 0);
+    });
+    const drifted = [];
+    holders.forEach(u => {
+      // A filmmaker with no ledger rows at all is not drift — it is an
+      // account the ledger has not reached yet, which is expected until
+      // every balance has moved at least once after the migration.
+      if (!(u.id in summed)) return;
+      const held = Number(u.credits_remaining) || 0;
+      if (summed[u.id] !== held) {
+        drifted.push({ user: String(u.id).slice(0, 8), ledger: summed[u.id], balance: held });
+      }
+    });
+    out.ledger_drift = {
+      users_checked: holders.filter(u => u.id in summed).length,
+      disagreements: drifted.length,
+      // Named, not just counted: a count sends somebody writing the query
+      // by hand at the moment they are least inclined to. Capped, because
+      // a systemic fault would otherwise put every filmmaker in an email.
+      examples: drifted.slice(0, 10)
+    };
+  } else {
+    out.ledger_drift = null;
+  }
+
   return out;
 }
 
