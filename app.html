@@ -7962,6 +7962,29 @@
         }
         var jsPDF = window.jspdf.jsPDF;
         var doc = new jsPDF();
+
+        // Built once per document, not per page, so every page of one PDF
+        // carries the same moment. Pages stamped a second apart would
+        // invite the reader to compare pages of the same sheet against
+        // each other, which is the opposite of the point.
+        //
+        // Deliberately ASCII, built by hand rather than taken from
+        // toLocaleString. The PDF font does not carry every character a
+        // locale might choose — a narrow no-break space or a non-Latin
+        // month name prints as a box or vanishes, and an arrow printed as
+        // punctuation on a real call sheet in November for exactly this
+        // reason. A fixed English month abbreviation is legible to every
+        // unit Slate serves and cannot surprise the font.
+        var slateIssuedAt = (function () {
+          try {
+            var M = ['Jan','Feb','Mar','Apr','May','Jun',
+                     'Jul','Aug','Sep','Oct','Nov','Dec'];
+            var n = new Date();
+            var p = function (v) { return (v < 10 ? '0' : '') + v; };
+            return 'Issued ' + p(n.getDate()) + ' ' + M[n.getMonth()] + ' '
+                 + n.getFullYear() + ' ' + p(n.getHours()) + ':' + p(n.getMinutes());
+          } catch (e) { return ''; }
+        })();
          // If a non-Latin font was loaded, register it under its own name AND
         // override the built-in helvetica and courier aliases. Every existing
         // setFont call then resolves to the Unicode font without needing to
@@ -8065,9 +8088,29 @@
           // It sits next to the page number because that is where a reader
           // already looks to check they are holding the whole document, and
           // "is this the current version" is the same kind of question.
+          // ── WHICH version, not just WHETHER it differs ──
+          //
+          // The run id above already tells a reader that two copies are not
+          // the same document. On a set at six in the morning that is not
+          // the question anyone is asking. Two call sheets for Day 3, one
+          // stamped Run a7f3 and one Run b2e9, say only that somebody
+          // reissued something — not which one to follow, and a crew that
+          // cannot tell picks the one they were handed first.
+          //
+          // The issue time answers it in the way a unit already works: the
+          // later sheet wins. No revision numbering, no colour convention
+          // to teach, nothing stored anywhere. Just the moment this page
+          // was made, printed where a reader is already checking whether
+          // they hold the whole document.
+          //
+          // Local time on purpose. A call sheet is used in one place, by
+          // people standing in it, and UTC on a Lagos call sheet is a
+          // puzzle at the exact moment nobody has time for one.
           var stamp = String(documentStamp || '');
-          doc.text('Page ' + pg + (stamp ? '  ·  Run ' + stamp : ''),
-                   195, 291, { align: 'right' });
+          var right = 'Page ' + pg
+            + (slateIssuedAt ? '  ·  ' + slateIssuedAt : '')
+            + (stamp ? '  ·  Run ' + stamp : '');
+          doc.text(right, 195, 291, { align: 'right' });
         }
         function newPage() { doc.addPage(); paintPage(); footer(); y = 24; }
         function check(n) { if (y + (n || 20) > 278) newPage(); }

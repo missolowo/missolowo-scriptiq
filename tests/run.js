@@ -91,4 +91,5 @@ console.log('  node tests/healthcheck-browser.js  the panel, run on a real failu
 console.log('  node tests/firstrun-browser.js what a filmmaker meets the first time');
 console.log('  node tests/notfound-browser.js a dead link lands somewhere that looks like Slate');
 console.log('  node tests/authui-browser.js   the password toggle, measured in a browser');
+console.log('  node tests/footer-width.js    the page footer still fits on the page (needs jspdf)');
 process.exit(failed ? 1 : 0);
