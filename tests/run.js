@@ -49,6 +49,7 @@ const PROBES = [
   'subscribe-probe',   // the signup-to-MailerLite hook, and its isolation
   'auth-ui-probe',     // the sign-in surface, and the one-run-at-a-time guard behind it
   'numbering-note-probe', // which scenes have no number, not just how many
+  'cast-deals-probe',  // what was agreed, against what the board gives them
   'seo-probe',         // what search engines may see, and what the homepage must never say
   'scope-probe',       // a function exists only where it is declared, not where a probe pastes it
   'model-probe',       // which model reads the script is one setting, and every call obeys it

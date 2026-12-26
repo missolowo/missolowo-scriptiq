@@ -3783,6 +3783,37 @@
       }
 
       // One sentence, used by the page and the PDF so the two cannot drift.
+      // ── What was agreed with this cast member, if anything ──
+      //
+      // Matched on cast NUMBER or CHARACTER NAME. A production manager
+      // writes whichever is in their head — "Tunke agreed two days", not
+      // "cast three agreed two days" — and 3 and Adunni are the same
+      // promise. Forcing a lookup before the field can be filled is how a
+      // field stays empty.
+      //
+      // Returns null when nobody has negotiated with this character, which
+      // is the normal case and must stay silent. A grid that flags every
+      // actor without an agreement is a grid of noise on the day it ships.
+      //
+      // Module level rather than nested inside the Day Out of Days, so it
+      // can be tested on its own. A matcher buried in a closure is a
+      // matcher nobody can prove, and this one decides whether a
+      // production manager is told they have a problem.
+      function slateAgreedDaysFor(c, deals) {
+        if (!c || !Array.isArray(deals)) return null;
+        var num = String(c.cast_number == null ? '' : c.cast_number).trim();
+        var name = String(c.character || '').trim().toLowerCase();
+        for (var i = 0; i < deals.length; i++) {
+          var who = String((deals[i] && deals[i].who) || '').trim();
+          if (!who) continue;
+          var days = deals[i].agreed_days;
+          if (typeof days !== 'number' || !isFinite(days)) continue;
+          if (num && who === num) return days;
+          if (name && who.toLowerCase() === name) return days;
+        }
+        return null;
+      }
+
       function slateContinuitySinglesNote(scenes) {
         var singles = slateContinuitySingles(scenes);
         if (!singles.length) return '';
@@ -7149,6 +7180,28 @@
         director: '', producer: '', first_ad: '', line_producer: '',
         emergency_contacts: [], department_timeline: [], crew: [],
         cast_hotel: '', crew_hotel: '', quote_of_day: '',
+        // ── What was agreed with each actor, before the board existed ──
+        //
+        // A Nollywood deal is struck on the phone and in days: you say how
+        // many, they quote a fee for those days, it is sealed. One
+        // negotiated fee for an agreed number of days — only extras are
+        // paid per day.
+        //
+        // So the number is a PROMISE, made before anything is scheduled,
+        // and Slate has until now produced schedules that spread an actor
+        // across four days with nothing anywhere saying two were agreed.
+        // The cost of that is renegotiation from a weak position, or a
+        // board compressed late with a unit already booked.
+        //
+        // This is NOT an availability calendar, and deliberately not. A
+        // production manager often cannot say when an actor is free. They
+        // can always say what they agreed, the moment they hang up.
+        //
+        // cast_deals_updated_at is beside it because a stale agreement is
+        // worse than none: the schedule prints a cast release, and a
+        // confident wrong release means recalling an actor through their
+        // agent. The freshness travels with the figure onto the page.
+        cast_deals: [], cast_deals_updated_at: '',
         safety_notes: [
           'No flip-flops or open-toe footwear on set at any time.',
           'No alcohol during working hours — before or during the shoot day.',
@@ -9283,12 +9336,35 @@
           });
           if (!roster.length || !days.length) return;
 
+          var pdDeals = (slateProductionDetails && slateProductionDetails.cast_deals) || [];
+          function slateAgreedFor(c) { return slateAgreedDaysFor(c, pdDeals); }
+          // Computed ONCE, here, and not inside the row mapper below. That
+          // mapper runs again for every block of day columns, so a schedule
+          // longer than one block would have recorded each overrun twice
+          // and told a production manager they had two problems where they
+          // have one.
+          var slateOverruns = [];
+          roster.forEach(function (c) {
+            var agreed = slateAgreedFor(c);
+            var work = (c.days_required || []).length;
+            if (agreed != null && work > agreed) {
+              slateOverruns.push({
+                cast_number: c.cast_number, character: c.character,
+                agreed: agreed, scheduled: work
+              });
+            }
+          });
+
           var totalDays = days.length;
           // 180mm of usable width, less the label and total columns, decides
           // how many day columns fit. A long schedule is split into blocks
           // the way a printed Day Out of Days always has been, rather than
           // squeezed until the cells are unreadable.
-          var LABEL_W = 47, TOTALS_W = 33, DAY_W = 10;
+          // 44, not 33: the Agreed column is paid for out of the day
+          // columns, which drops a block from ten days to eight. A printed
+          // Day Out of Days has always been split into blocks, and eight
+          // readable columns beat ten that answer a different question.
+          var LABEL_W = 47, TOTALS_W = 44, DAY_W = 10;
           var perBlock = Math.max(1, Math.floor((180 - LABEL_W - TOTALS_W) / DAY_W));
 
           pdf.sectionHeader('Day Out of Days');
@@ -9304,6 +9380,10 @@
                         { label: 'Character', width: 38, bold: true }];
             block.forEach(function (d) { cols.push({ label: String(d), width: DAY_W, align: 'right' }); });
             cols.push({ label: 'W', width: 11, align: 'right', gold: true });
+            // Beside W, not beside Tot. The comparison a production manager
+            // is making is days worked against days agreed, and two numbers
+            // compared across three other columns is not a comparison.
+            cols.push({ label: 'Agr', width: 11, align: 'right' });
             cols.push({ label: 'H', width: 11, align: 'right' });
             cols.push({ label: 'Tot', width: 11, align: 'right', gold: true });
 
@@ -9322,7 +9402,10 @@
               });
               var work = dr.length;
               var span = finish - start + 1;
-              row.push(work, span - work, span);
+              // work is the schedule's answer and has been all along. The
+              // only new thing here is the number to compare it against.
+              var agreed = slateAgreedFor(c);
+              row.push(work, agreed == null ? '·' : agreed, span - work, span);
               return row;
             });
 
@@ -9332,6 +9415,50 @@
             }
             pdf.table(cols, rows);
             pdf.gap(6);
+          }
+
+          // ── The promise, and whether the board keeps it ──
+          //
+          // A sentence per overrun rather than a marker in the cell. The
+          // cell says a number is wrong; the sentence says what was agreed,
+          // what the schedule does, and with whom — which is what a
+          // production manager needs in order to pick up the phone or move
+          // a scene.
+          //
+          // Printed only when there is something to print. A standing
+          // "no overruns" line on every schedule is a line nobody reads by
+          // the third one, and then the day it changes they do not read it
+          // either.
+          if (slateOverruns.length) {
+            pdf.gap(2);
+            slateOverruns.forEach(function (o) {
+              pdf.annotation(
+                (o.cast_number ? 'Cast ' + o.cast_number + ' · ' : '')
+                + (o.character || 'This cast member')
+                + ' was agreed for ' + o.agreed + ' day' + (o.agreed === 1 ? '' : 's')
+                + '. This schedule gives ' + (o.character ? 'them' : 'them') + ' '
+                + o.scheduled + '.');
+              pdf.gap(2);
+            });
+          }
+
+          // ── How old is the number the sentence above is based on? ──
+          //
+          // A cast release printed from a six-week-old agreement is a
+          // confident wrong answer, and recalling a released actor is a
+          // renegotiation from the weakest position a production manager
+          // ever occupies. The date travels onto the page with the figure
+          // rather than sitting in a settings screen nobody opens.
+          var pdWhen = slateProductionDetails && slateProductionDetails.cast_deals_updated_at;
+          if (pdDeals.length && pdWhen) {
+            var W = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            var wd = new Date(pdWhen);
+            if (!isNaN(wd.getTime())) {
+              pdf.annotation('Cast agreements last updated '
+                + wd.getDate() + ' ' + W[wd.getMonth()] + ' ' + wd.getFullYear()
+                + '. Agreed days are what was negotiated, not what anyone is free for.');
+              pdf.gap(3);
+            }
           }
 
           // An actor with no shoot day cannot appear in a grid of shoot days,
@@ -10071,6 +10198,33 @@
           var parts = line.split('|');
           return { role: (parts[0] || '').trim(), name: (parts[1] || '').trim(), phone: (parts[2] || '').trim() };
         });
+        // ── Cast agreements ──
+        //
+        // Matched on cast number OR character name, because a production
+        // manager fresh off the phone thinks "Tunke agreed two days", not
+        // "cast three agreed two days". Forcing them to look up a number
+        // first is how a field stays empty.
+        //
+        // A line with no usable number is dropped rather than stored as
+        // zero. Zero agreed days would read as "this actor was booked for
+        // nothing" and flag every day they work as an overrun.
+        var prevDeals = JSON.stringify(pd.cast_deals || []);
+        pd.cast_deals = g('pdCastDeals').split('\n').filter(Boolean).map(function (line) {
+          var parts = line.split('|');
+          var days = parseInt((parts[1] || '').replace(/[^0-9]/g, ''), 10);
+          return {
+            who: (parts[0] || '').trim(),
+            agreed_days: isNaN(days) ? null : days,
+            note: (parts[2] || '').trim()
+          };
+        }).filter(function (d) { return d.who && d.agreed_days !== null; });
+        // Stamped only when something actually changed. Re-saving the rest
+        // of the production details must not make a six-week-old agreement
+        // look like it was confirmed this morning — which is the whole
+        // reason the date is printed.
+        if (JSON.stringify(pd.cast_deals) !== prevDeals) {
+          pd.cast_deals_updated_at = new Date().toISOString();
+        }
         var notes = g('pdSafety');
         if (notes) pd.safety_notes = notes.split('\n').filter(Boolean);
         try { localStorage.setItem(slateDetailsKey(), JSON.stringify(pd)); } catch (e) {}
@@ -10146,6 +10300,18 @@
           + group('Crew List', area('pdCrew', 'One per line — Role | Name | Phone',
               (pd.crew || []).map(function(m) { return [m.role, m.name, m.phone].join(' | '); }).join('\n'),
               'DP | Segun Adewale | 0803 000 1111\n1st AC | Yemi Kolawole | 0803 222 4444', 6), 320)
+          // Days agreed, not dates free. A production manager off the phone
+          // knows "two days"; they often cannot say which two. The grid
+          // compares this against what the schedule actually assigns.
+          + group('Cast Agreements', area('pdCastDeals',
+              'One per line — Cast number or character | Days agreed | Note. '
+              + 'Slate compares this with the days the schedule gives them.',
+              (pd.cast_deals || []).map(function (d) {
+                return [d.who, d.agreed_days, d.note].filter(function (v) {
+                  return v !== '' && v != null;
+                }).join(' | ');
+              }).join('\n'),
+              '3 | 2\nAdunni | 4 | flying in on the 29th', 5), 320)
           + group('Hotels',
               field('pdCastHotel', 'Cast hotel', pd.cast_hotel, 'Name, address')
             + field('pdCrewHotel', 'Crew hotel', pd.crew_hotel, 'Name, address'))
