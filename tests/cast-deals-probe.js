@@ -162,5 +162,50 @@ ok('the overrun sentences print only when there are overruns',
    'a standing "no overruns" line is one nobody reads by the third '
    + 'schedule, and then they do not read it the day it changes either');
 
+// ── The deal is kept and the actor is still tied up ──
+//
+// Agreed two days, scheduled on days 1 and 4: two working days, so the
+// fee is honoured and nothing is owed. But the actor holds four days open
+// for a production they are fitting around two others, and the days
+// between are days they cannot sell. That is how a cast member is lost
+// between the deal and the shoot — not over money, over time.
+//
+// Needs no new input. The span is already computed and the agreement is
+// already entered; the H column has been showing this all along in a
+// notation that does not say why it matters.
+console.log('\nAn actor can be tied up without being owed anything');
+{
+  const dood = APP.slice(APP.indexOf('var slateOverruns = [], slateSpreads = []'),
+                         APP.indexOf('var totalDays = days.length;'));
+
+  ok('the spread is measured from first day to last',
+     /dr\[dr\.length - 1\] - dr\[0\] \+ 1/.test(dood),
+     'span is the commitment; work is only the part that is paid for');
+
+  ok('it is reported when the span exceeds what was agreed',
+     /if \(span > agreed\)/.test(dood));
+
+  // One problem, one sentence. An actor who is OWED days is the bigger
+  // problem, and saying both about the same person reads as two faults.
+  ok('an overrun returns early, so nobody gets both sentences',
+     /slateOverruns\.push\([\s\S]{0,220}?return;/.test(dood),
+     'an actor owed days and tied up is one conversation, not two');
+
+  ok('a character with no agreement is skipped before any of it',
+     /if \(agreed == null\) return;/.test(dood),
+     'there is no basis to call a spread a problem when nobody has '
+     + 'negotiated anything');
+
+  ok('the sentence says the money is fine and the time is not',
+     /The fee is not affected; their time is/.test(APP),
+     'an AD reading this must not think they owe somebody money');
+
+  ok('  ...and it is printed after the overruns, not before',
+     APP.indexOf('if (slateOverruns.length) {') < APP.indexOf('if (slateSpreads.length) {'),
+     'the expensive problem should be met first');
+
+  ok('  ...and only when there is one', /if \(slateSpreads\.length\) \{/.test(APP));
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
 process.exit(fail ? 1 : 0);

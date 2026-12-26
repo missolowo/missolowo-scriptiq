@@ -9557,14 +9557,39 @@
           // longer than one block would have recorded each overrun twice
           // and told a production manager they had two problems where they
           // have one.
-          var slateOverruns = [];
+          var slateOverruns = [], slateSpreads = [];
           roster.forEach(function (c) {
             var agreed = slateAgreedFor(c);
-            var work = (c.days_required || []).length;
-            if (agreed != null && work > agreed) {
+            if (agreed == null) return;
+            var dr = (c.days_required || []).slice().sort(function (x, y) { return x - y; });
+            var work = dr.length;
+            var span = dr.length ? (dr[dr.length - 1] - dr[0] + 1) : 0;
+
+            if (work > agreed) {
               slateOverruns.push({
                 cast_number: c.cast_number, character: c.character,
                 agreed: agreed, scheduled: work
+              });
+              return;   // One problem, one sentence. The overrun is the bigger one.
+            }
+
+            // ── The deal is kept and the actor is still tied up ──
+            //
+            // Agreed two days, scheduled on days 1 and 4: two working days,
+            // so the fee is honoured and nothing is owed. But that actor
+            // must hold four days open for a production they are fitting
+            // around two others, and the days between are days they cannot
+            // sell. That is how a cast member is lost between the deal and
+            // the shoot — not over money, over time.
+            //
+            // Reported quietly and separately. It is not a fault, it is a
+            // fact about the board that an AD can usually fix by moving
+            // one scene, and the H column has been showing the same thing
+            // in a notation that does not say why it matters.
+            if (span > agreed) {
+              slateSpreads.push({
+                cast_number: c.cast_number, character: c.character,
+                agreed: agreed, work: work, span: span, held: span - work
               });
             }
           });
@@ -9652,6 +9677,24 @@
                 + ' was agreed for ' + o.agreed + ' day' + (o.agreed === 1 ? '' : 's')
                 + '. This schedule gives ' + (o.character ? 'them' : 'them') + ' '
                 + o.scheduled + '.');
+              pdf.gap(2);
+            });
+          }
+
+          // The quieter one. Said after the overruns, because an actor who
+          // is owed days is a bigger problem than an actor who is tied up,
+          // and a production manager reading two kinds of sentence should
+          // meet the expensive one first.
+          if (slateSpreads.length) {
+            pdf.gap(2);
+            slateSpreads.forEach(function (sp) {
+              pdf.annotation(
+                (sp.cast_number ? 'Cast ' + sp.cast_number + ' · ' : '')
+                + (sp.character || 'This cast member')
+                + ' works ' + sp.work + ' day' + (sp.work === 1 ? '' : 's')
+                + ' of the ' + sp.agreed + ' agreed, but across ' + sp.span
+                + ' days — ' + sp.held + ' day' + (sp.held === 1 ? '' : 's')
+                + ' held. The fee is not affected; their time is.');
               pdf.gap(2);
             });
           }
