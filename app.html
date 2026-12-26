@@ -5367,12 +5367,30 @@
         return numbered >= 5 && numbered >= (numbered + unnumbered) * 0.2;
       }
 
+      // A scene named the way a production manager names one out loud,
+      // built from the heading because an unnumbered scene has nothing
+      // else to be called. Falls back to the location alone, and then to
+      // nothing — a slug that reads "INT.  - " is worse than no slug.
+      function slateSceneSlug(s) {
+        if (!s) return '';
+        var where = String(s.location || '').trim();
+        if (!where) return '';
+        var ie = String(s.int_ext || '').trim().toUpperCase();
+        var when = String(s.time_of_day || '').trim().toUpperCase();
+        return (ie ? ie + ' ' : '') + where.toUpperCase() + (when ? ' - ' + when : '');
+      }
+
       function slateNumberingNote(scenes) {
         var list = (scenes || []), ours = 0, theirs = 0, unplaced = 0;
+        var unplacedSlugs = [];
         list.forEach(function (s) {
           var label = String((s && s.scene_label) || '');
           if (!label) return;
-          if (label === SLATE_NO_NUMBER) unplaced++;
+          if (label === SLATE_NO_NUMBER) {
+            unplaced++;
+            var slug = slateSceneSlug(s);
+            if (slug) unplacedSlugs.push(slug);
+          }
           else if (label.charAt(0) === '#') ours++;
           else theirs++;
         });
@@ -5386,10 +5404,32 @@
         // judged numbered or not once, and the labels follow that one
         // answer.
         if (unplaced) {
+          // ── Which ones, not just how many ──
+          //
+          // The count alone sent the reader hunting for dashes. On the 14
+          // December script that is three dashes somewhere in ninety-one
+          // rows, and the note said only that three existed. A production
+          // manager who cannot find them cannot check them, and a scene
+          // nobody can call is a scene that goes missing on the day.
+          //
+          // Named only while naming helps. Past a handful the count IS the
+          // message — a script where forty-eight of fifty-two scenes went
+          // unmatched has a numbering problem, not a list of exceptions,
+          // and forty-eight sluglines in an annotation is a wall nobody
+          // reads. The threshold is a judgement, not a measurement.
+          var SHOW_AT_MOST = 8;
+          var named = '';
+          if (unplacedSlugs.length && unplacedSlugs.length === unplaced
+              && unplaced <= SHOW_AT_MOST) {
+            var j = unplacedSlugs.length === 1 ? unplacedSlugs[0]
+              : unplacedSlugs.slice(0, -1).join(', ') + ' and '
+                + unplacedSlugs[unplacedSlugs.length - 1];
+            named = ' ' + (unplaced > 1 ? 'They are' : 'It is') + ': ' + j + '.';
+          }
           return '<strong>' + unplaced + ' scene' + (unplaced > 1 ? 's' : '')
                + '</strong> could not be matched to a number in your script and '
                + (unplaced > 1 ? 'are' : 'is') + ' shown as <strong>'
-               + SLATE_NO_NUMBER + '</strong>. '
+               + SLATE_NO_NUMBER + '</strong>.' + named + ' '
                + (unplaced > 1 ? 'They are' : 'It is') + ' not missing from your '
                + 'script — we could not read a number for '
                + (unplaced > 1 ? 'them' : 'it') + ', so we have left your numbering '
