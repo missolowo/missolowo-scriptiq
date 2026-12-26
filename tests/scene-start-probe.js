@@ -153,6 +153,33 @@ console.log('\nEvery shape that worked before works unchanged');
      'cut as ' + starts(ordinary));
 }
 
+console.log('\nThe scripts Slate already read correctly are cut exactly as before');
+{
+  // THE WEAVER'S DAUGHTER is Slate's own test script, written for the repo,
+  // so its headings can live here. It cut as 5 before this change and 5
+  // after. The MONTAGE heading is deliberately not among them — a montage is
+  // one scene with setups, and other machinery handles it.
+  const weaver = [
+    "1. INT. ADUKE'S WORKSHOP — EARLY MORNING", 'Aduke sits at a floor loom.',
+    '2. EXT. OJA TUNTUN MARKET — MORNING', 'A crowded market street.',
+    '3. INT. LAGOS OFFICE — DAY', 'Glass, air conditioning.',
+    '3A. INT. LAGOS OFFICE — CORRIDOR — CONTINUOUS', 'Tolani stands alone.',
+    '4. MONTAGE — VARIOUS LOCATIONS — ONE YEAR PASSING',
+    "— INT. ADUKE'S WORKSHOP — DAY", 'Aduke teaches three young weavers.',
+    'END MONTAGE',
+    "5. INT. ADUKE'S WORKSHOP — NIGHT", 'The loom is quiet.'
+  ].join('\n');
+  ok("THE WEAVER'S DAUGHTER still cuts as 5", starts(weaver) === 5,
+     'cut as ' + starts(weaver));
+  ok('  ...and the A-scene is one of them',
+     startsAt.test('3A. INT. LAGOS OFFICE — CORRIDOR — CONTINUOUS'));
+
+  // WHEN LOVE FINDS YOU was measured the same way on 26 December — 18 starts
+  // before this change and 18 after — but it is a real unreleased film and
+  // its headings are not committed. The shape that matters about it is a
+  // numbered slug on one line, which the assertions above already cover.
+}
+
 console.log('\nAnd a line that is not a heading is still not a heading');
 {
   ok('dialogue naming a scene is not a start',
