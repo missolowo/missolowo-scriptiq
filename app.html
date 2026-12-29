@@ -3633,6 +3633,13 @@
           .toLowerCase()
           .replace(/[‘’'`]s\b/g, '')   // possessive
           .replace(/[‘’'`]/g, '')
+          // "&" becomes the word, before the line below strips it as
+          // punctuation and loses it. The two-names-either-way-round rule at
+          // the bottom reads a joining WORD, so an ampersand that vanishes
+          // here leaves "Ada & Tunde Room" and "Tunde & Ada Room" as
+          // two rooms — the exact fault that rule exists to fix, surviving
+          // in the one spelling nobody thought to type.
+          .replace(/&/g, ' and ')
           .replace(/[^\p{L}\p{N}]+/gu, ' ')
           .replace(/\s+/g, ' ')
           .trim();
@@ -3644,6 +3651,39 @@
         // set simply at "House" must stay "house", not collapse to nothing.
         while (words.length > 1 && SLATE_LOC_STRUCTURAL.indexOf(words[words.length - 1]) !== -1) {
           words.pop();
+        }
+        // ── Two people share a room, and either name can come first ──
+        //
+        // A paying filmmaker's schedule, 28 December, carried one room under two
+        // names — "<A> And <B>'s Guest Room" and "<B> And <A>'s Guest Room",
+        // the two characters swapped round. Her script is her client's and this
+        // repository is public, so the real names are not written here. The
+        // key joined the words in the order written, so they keyed as
+        // two different keys — two rows in
+        // the location report, two groups in the packer, and the packer
+        // groups shoot days by location. A unit gets sent to the same room on
+        // two separate days, and the producer pays for the second trip.
+        //
+        // This was her own request, sent on 9 December: group similar
+        // locations. The spelling half was built and works — "The Williams
+        // mansion" and "The William's mansion" already merge. Word order was
+        // never covered, and it is the half that caught her own script.
+        //
+        // Only when a joining word is present, which is the whole guard. The
+        // obvious fix is to sort EVERY location's words, and it is wrong:
+        // "Room 1 House 2" and "Room 2 House 1" are different rooms that sort
+        // to the same key, and a schedule that merges those sends one unit
+        // where two were needed. A name carrying "and" is a name listing
+        // things that can be listed either way round.
+        //
+        // It also catches a variant already in that script: "Resort Sip And
+        // Paint Room" and a "Paint And Sip" spelling are one room.
+        // "&" became the word "and" up in the normalisation, so only the one
+        // token is looked for here. It must sit BETWEEN two words: a name
+        // opening or closing with "and" is not joining two things.
+        var joiner = words.indexOf('and');
+        if (joiner > 0 && joiner < words.length - 1) {
+          words = words.filter(function (w) { return w !== 'and'; }).sort();
         }
         return words.join('');
       }
