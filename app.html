@@ -432,6 +432,30 @@
      columns on a laptop, one on a phone; the cards carry the same lift as
      every other panel, so these read as part of the app rather than as
      pages bolted on. */
+  /* ── The rating card ────────────────────────────────────────────────
+     Sits below the finished documents. Quiet by default: this is a
+     question, not an announcement, and it must never compete with the
+     download buttons beside it. */
+  .rate-card { background: var(--ink-2); border: 1px solid var(--line-1); border-radius: var(--r-card); padding: var(--s-6) var(--s-8); box-shadow: var(--lift-panel); }
+  .rate-q { font-family: var(--font-display); font-size: var(--t-h3, 1.0625rem); color: var(--paper); margin-bottom: var(--s-4); }
+  .rate-stars { display: flex; gap: var(--s-2); }
+  .rate-star { background: none; border: none; cursor: pointer; font-size: 26px; line-height: 1; padding: 2px 4px; color: var(--line-1); transition: color var(--fast) var(--ease), transform var(--fast) var(--ease); }
+  .rate-star:hover { color: var(--gold-deep, #A87F2E); transform: translateY(-1px); }
+  .rate-star.on { color: var(--gold); }
+  .rate-star:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+  .rate-after { margin-top: var(--s-5); }
+  .rate-label { display: block; font-size: var(--t-small); color: var(--text-2); margin-bottom: var(--s-2); }
+  .rate-input { width: 100%; box-sizing: border-box; background: var(--ink-3, #25282F); border: 1px solid var(--line-1); border-radius: var(--r-control); color: var(--paper); font-family: inherit; font-size: var(--t-small); padding: 10px 12px; margin-bottom: var(--s-3); }
+  .rate-input:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+  .rate-text { resize: vertical; min-height: 56px; }
+  /* The consent row. Deliberately not styled to catch the eye — a consent
+     box that is designed to be ticked is a consent box nobody read. */
+  .rate-consent { display: flex; gap: var(--s-3); align-items: flex-start; font-size: var(--t-small); color: var(--text-2); line-height: 1.6; margin: var(--s-3) 0; cursor: pointer; }
+  .rate-consent input { margin-top: 3px; flex: none; width: 16px; height: 16px; accent-color: var(--gold); }
+  .rate-fine { font-size: 12px; color: var(--text-3); line-height: 1.6; margin-bottom: var(--s-3); }
+  .rate-send { margin-top: var(--s-2); }
+  .rate-done { color: var(--text-2); font-size: var(--t-small); line-height: 1.7; }
+
   .sv-lede { max-width: 62ch; color: var(--text-2); font-size: var(--t-small); line-height: 1.7; margin: 0 0 var(--s-8); }
   .sv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--s-6); align-items: start; }
   .sv-card { background: var(--ink-2); border: 1px solid var(--line-1); border-radius: var(--r-card); padding: var(--s-8); box-shadow: var(--lift-panel); }
@@ -922,6 +946,9 @@
           <div id="wsProgressBar" style="height:100%;width:0%;background:var(--gold,#D4A64A);transition:width .4s"></div>
         </div>
       </div>
+      <!-- Asked once, when a breakdown run completes, below the documents
+           it is asking about. Hidden until then. -->
+      <div id="wsRating" style="display:none;margin:24px 0"></div>
       <div id="wsSelfTest" style="display:none;margin:24px 0;border:1px solid var(--line-1,#2E323A);border-radius:12px;overflow:hidden"></div>
       <div id="wsResults" style="display:none;margin-top:32px"></div>
             <div id="wsExportBar" style="display:none;margin-top:24px;padding-top:20px;border-top:1px solid var(--line-1,#2E323A)">
@@ -4505,6 +4532,191 @@
           items: carried
         };
       }
+
+      // ── How did Slate read your script? ──
+      //
+      // Slate had no idea when it read a script badly. IRIRI lost 27 scenes
+      // on 26 December and nobody knew until somebody went looking three
+      // days later. A paying customer's locations failed to group on her
+      // own script and she never said — it was found by reading her
+      // breakdown. The feedback that exists is global, rare, and not
+      // attached to anything: nine rows, several of them our own tests, and
+      // the rating column had never been written to once.
+      //
+      // So this asks once, where the answer is cheap to give and tied to a
+      // production we can open.
+      //
+      // Stars rather than a question, because a tap gets an answer and a
+      // question gets ignored. What happens next depends on the number:
+      //
+      //   Four or five — offer them a line to add, and the consent box.
+      //   One to three — ask WHICH SCENE. "What went wrong?" returns prose
+      //     nobody can act on; a scene number opens the data.
+      //
+      // No consent ask below four. Asking to quote somebody who has just
+      // told you their script came out wrong is tone-deaf, and it is also
+      // how a page fills with lukewarm quotes.
+      function slateRatingCredit() {
+        var u = {};
+        try { u = JSON.parse(localStorage.getItem('scriptiq_user') || '{}') || {}; } catch (e) {}
+        var name = (u.full_name || u.name || '').trim();
+        var role = (u.film_role || '').trim();
+        return name && role ? name + ', ' + role : (name || '');
+      }
+
+      function slateRatingAskedKey(id) { return 'slate_rated:' + id; }
+
+      function slateRenderRating(productionId) {
+        var box = document.getElementById('wsRating');
+        if (!box || !productionId) return;
+        // Once per production. Never on a re-export, never a second time on
+        // a script somebody has already answered for.
+        try { if (localStorage.getItem(slateRatingAskedKey(productionId))) return; }
+        catch (e) {}
+
+        var credit = slateRatingCredit();
+        box.style.display = 'block';
+        box.innerHTML =
+          '<div class="rate-card">'
+          + '<div class="rate-q">How did Slate read your script?</div>'
+          + '<div class="rate-stars" id="rateStars">'
+          + [1, 2, 3, 4, 5].map(function (n) {
+              return '<button class="rate-star" data-n="' + n + '" type="button" '
+                + 'aria-label="' + n + ' out of 5">\u2605</button>';
+            }).join('')
+          + '</div>'
+          + '<div class="rate-after" id="rateAfter" style="display:none"></div>'
+          + '</div>';
+
+        var done = false;
+        box.querySelectorAll('.rate-star').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            if (done) return;
+            var n = Number(btn.getAttribute('data-n'));
+            box.querySelectorAll('.rate-star').forEach(function (b) {
+              b.classList.toggle('on', Number(b.getAttribute('data-n')) <= n);
+            });
+            slateRatingStep2(productionId, n, credit);
+          });
+        });
+
+        function slateRatingStep2(id, n, creditLine) {
+          done = true;
+          var after = document.getElementById('rateAfter');
+          if (!after) return;
+          after.style.display = 'block';
+
+          if (n <= 3) {
+            after.innerHTML =
+              '<label class="rate-label" for="rateScene">Which scene did Slate get wrong?</label>'
+              + '<input class="rate-input" id="rateScene" type="text" '
+              + 'placeholder="Scene number, or a few of them" maxlength="80">'
+              + '<textarea class="rate-input rate-text" id="rateNote" rows="2" '
+              + 'placeholder="What should it have said? (optional)" maxlength="800"></textarea>'
+              + '<button class="btn-primary rate-send" id="rateSend" type="button">Send</button>';
+          } else {
+            after.innerHTML =
+              '<textarea class="rate-input rate-text" id="rateNote" rows="2" '
+              + 'placeholder="Anything you would add? (optional)" maxlength="800"></textarea>'
+              // ── The consent box ──
+              //
+              // Unticked. A pre-ticked consent box is not consent, and for
+              // anyone in the EU or UK it is void — it also poisons every
+              // quote you already have, because nobody can tell which were
+              // real.
+              //
+              // It names what would be published: their words, their name,
+              // their role, on the website. "Can we quote you?" is not
+              // informed consent.
+              //
+              // The credit line is prefilled from their account and is
+              // EDITABLE, which is the part that makes this work at scale.
+              // Without it somebody still has to guess a role at publishing
+              // time, which is exactly how a script supervisor who is also
+              // an assistant director became a question nobody could answer
+              // from the record.
+              + '<label class="rate-consent">'
+              + '<input type="checkbox" id="rateConsent">'
+              + '<span>You may publish this on missolowo.com, with my name.</span>'
+              + '</label>'
+              + '<div id="rateCreditWrap" style="display:none">'
+              + '<label class="rate-label" for="rateCredit">Credit me as</label>'
+              + '<input class="rate-input" id="rateCredit" type="text" maxlength="120" '
+              + 'value="' + slateEscapeHtml(creditLine) + '" '
+              + 'placeholder="Your name, your role">'
+              + '<div class="rate-fine">Change your mind any time \u2014 write to '
+              + '<a class="sv-link" href="mailto:hello@missolowo.com">hello@missolowo.com</a> '
+              + 'and it comes down.</div>'
+              + '</div>'
+              + '<button class="btn-primary rate-send" id="rateSend" type="button">Send</button>';
+
+            var cb = document.getElementById('rateConsent');
+            if (cb) {
+              cb.addEventListener('change', function () {
+                var w = document.getElementById('rateCreditWrap');
+                if (w) w.style.display = cb.checked ? 'block' : 'none';
+              });
+            }
+          }
+
+          var send = document.getElementById('rateSend');
+          if (send) send.addEventListener('click', function () { submit(id, n); });
+        }
+
+        function val(elId) {
+          var el = document.getElementById(elId);
+          return el ? String(el.value || '').trim() : '';
+        }
+
+        function submit(id, n) {
+          var cb = document.getElementById('rateConsent');
+          var consented = !!(cb && cb.checked);
+          var scene = val('rateScene');
+          var note = val('rateNote');
+          var body = {
+            rating: n,
+            kind: 'script_rating',
+            feature: 'script_breakdown',
+            breakdown_title: (slateBreakdown && slateBreakdown.title) || null,
+            // A rating with no words is still worth having, so the text is
+            // assembled rather than required.
+            feedback_text: [scene ? 'Scene: ' + scene : '', note].filter(Boolean).join('\n') || null,
+            context: { production_id: id, scenes: (slateBreakdown && slateBreakdown.scenes || []).length },
+            quote_consent: consented ? true : false,
+            quote_credit: consented ? val('rateCredit') : null
+          };
+
+          // Marked answered before the request, not after. If the network
+          // fails, the rating is lost and that is fine — asking the same
+          // person the same question twice because our POST failed is
+          // worse than never hearing the answer.
+          try { localStorage.setItem(slateRatingAskedKey(id), String(n)); } catch (e) {}
+
+          box.innerHTML = '<div class="rate-card rate-done">'
+            + (n >= 4
+                ? 'Thank you \u2014 that helps.'
+                : 'Thank you. We read every one of these, and a scene number is '
+                  + 'the fastest way for us to find what went wrong.')
+            + (consented ? ' We will not publish anything without the words above.' : '')
+            + '</div>';
+
+          // slateFetch, not a bare fetch: it attaches the access token, and
+          // slateAuthenticate refuses a request without one. A bare fetch
+          // here would have failed silently on every rating — storyday-pass-probe
+          // caught it, which is what that probe is for.
+          try {
+            var post = window.slateFetch
+              ? window.slateFetch('/.netlify/functions/feedback', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(body)
+                })
+              : null;
+            if (post && post.catch) post.catch(function () {});
+          } catch (e) {}
+        }
+      }
+      window.slateRenderRating = slateRenderRating;
 
       function slateContinuitySingles(scenes) {
         var map = {}, order = [];
@@ -8135,6 +8347,12 @@
           }
           renderWorkspaceResults(slateBreakdown, partialFailure, { complete: true });
           document.getElementById('wsExportBar').style.display = 'block';
+          // Asked here and nowhere else: this is the one moment a breakdown
+          // run completes. Never on a reopened production, never on a
+          // re-export — a filmmaker who has answered has answered.
+          if (!partialFailure && typeof slateRenderRating === 'function') {
+            slateRenderRating(window.slateProductionId);
+          }
         } catch (err) {
           wsProgress(100, err.message || 'Could not process the script. Please try again.');
           console.error('[Slate] Breakdown error:', err);
