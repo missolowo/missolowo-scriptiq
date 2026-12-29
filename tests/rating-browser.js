@@ -62,6 +62,11 @@ function ok(label, cond, detail) {
 
       const box = document.getElementById('wsRating');
       const visible = box && box.style.display !== 'none';
+      // Document order, not pixels: wsResults is empty in this harness, so
+      // comparing positions would prove nothing.
+      const results = document.getElementById('wsResults');
+      const belowResults = !!(results && box
+        && (results.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING));
       const star = box && box.querySelector('.rate-star[data-n="' + a.stars + '"]');
       if (star) star.click();
 
@@ -82,7 +87,7 @@ function ok(label, cond, detail) {
       const send = document.getElementById('rateSend');
       if (send) send.click();
 
-      return { visible, beforeTick, creditShown, creditValue,
+      return { visible, belowResults, beforeTick, creditShown, creditValue,
                posted, viaSlateFetch, after: box ? box.innerText : '',
                remembered: localStorage.getItem('slate_rated:prod-A') };
     }, { stars, tick: opts.tick, credit: opts.credit, scene: opts.scene });
@@ -94,6 +99,9 @@ function ok(label, cond, detail) {
   {
     const r = await card(5, { tick: true, credit: 'Ayomide Oladipupo, Assistant Director' });
     ok('the card appears when a run completes', r.visible);
+    ok('  ...below the documents, not above them', r.belowResults,
+       '"how did Slate read your script?" is a question somebody can only '
+       + 'answer after they have read the breakdown');
     ok('the consent box exists', r.beforeTick.exists);
     ok('  ...and is NOT ticked by default', !r.beforeTick.checkedByDefault,
        'a pre-ticked consent box is not consent, and for anyone in the EU '
