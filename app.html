@@ -1982,15 +1982,96 @@
       // Is this front-matter line something other than the title?
       // Title pages open with dates, drafts, page numbers, credits and
       // contact details far more often than with the title itself.
+      // ── The title, out of the front matter ──
+      //
+      // Lifted out of the splitter so it can be tested on its own. It never
+      // could be before: the loop lived inline inside a much larger function
+      // that needs a DOM and a whole script to run, so the only thing any
+      // probe could reach was the line filter it calls. A real screenplay
+      // went out with a credit line as its title, and a second with a trial
+      // watermark, and neither was a case a test could have caught.
+      //
+      // Returns null when nothing in the front matter looks like a title, so
+      // the caller can fall back to the uploaded filename.
+      function slateTitleFromFrontMatter(lines) {
+        // A credit label and the person it credits are on SEPARATE lines in
+        // most scripts:
+        //
+        //     STORY BY
+        //     OLALEKAN AFEEZ (OLAFEEZ)
+        //
+        // The label is recognised and skipped, but the name below it looks
+        // exactly like a title — so one real screenplay was exported with
+        // "OLALEKAN AFEEZ (OLAFEEZ)" printed as the project title on the
+        // cover of every document. The line after a credit is the person
+        // being credited, never the title.
+        var creditRe = /\b(story|written|screenplay|script|scripted|created|adapted|produced|directed|teleplay)\b[^a-z]*\bby\b|^by\b/i;
+        var afterCredit = false;
+        for (var fm = 0; fm < (lines || []).length; fm++) {
+          var line = String(lines[fm] == null ? '' : lines[fm]).trim();
+          if (!line) continue;
+          if (creditRe.test(line)) { afterCredit = true; continue; }
+          if (afterCredit) { afterCredit = false; continue; }
+          if (slateIsNotTitle(line)) continue;
+          return line
+            .replace(/^(title|script title|episode title)\s*[:\-\u2013]\s*/i, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+        }
+        return null;
+      }
+
       function slateIsNotTitle(line) {
         var t = String(line || '').trim();
         if (!t) return true;
         if (t.length < 2 || t.length > 120) return true;
         // Labels and status markers
+        // A draft marker rarely stands alone: title pages say "Second Draft",
+        // "Final Draft", "Shooting Draft". Anchored at the start, so a film
+        // actually called "The Final Draft" still reads as a title.
+        //
+        // The colours are the real ones. A production revises on white, then
+        // blue, pink, yellow, green and goldenrod, in that order, and a page
+        // reading "Pink Revision" is telling a crew which revision they are
+        // holding — not what the film is called.
+        if (/^((first|second|third|fourth|fifth|sixth|final|shooting|production|early|rough|working|white|blue|pink|yellow|green|goldenrod|salmon|buff|cherry|tan)\s+)*(draft|revision|rewrite|pass)\b/i.test(t)) return true;
         if (/^(fade in|fade out|screenplay|draft|revision|revised|copyright|\u00a9|all rights|confidential|page\b)/i.test(t)) return true;
         // Credit lines: "STORY BY", "WRITTEN AND SCRIPTED BY", "by ..."
         if (/\b(story|written|screenplay|script|scripted|created|adapted|produced|directed|teleplay)\b[^a-z]*\bby\b/i.test(t)) return true;
         if (/^by\b/i.test(t)) return true;
+        // ── The watermark a trial version stamps on the export ──
+        //
+        // A filmmaker signed up on 28 December and ran his first breakdown two
+        // minutes later. His production came out titled:
+        //
+        //     (Printed with the demonstration version of Fade In)
+        //
+        // Fade In's trial stamps that on the first page, so it sat above the
+        // real title and was taken as one — printed on the cover of all three
+        // documents. The first thing he ever saw Slate produce.
+        //
+        // Someone writing on a trial version is exactly the person trying a
+        // new tool for the first time, so this is a first-impression bug
+        // rather than an edge case.
+        //
+        // Two rules rather than a list of exact strings: the stamps differ by
+        // product and by version, and a list of remembered ones would be
+        // guesswork dressed as coverage. The first catches a software credit
+        // — "printed/created/made with X" where X is a trial word or a
+        // screenwriting tool. The second catches a bare trial marker on its
+        // own line.
+        //
+        // Permissive on purpose. Rejecting a real title costs the next line
+        // or the uploaded filename, which is usually the title anyway.
+        // Accepting a watermark costs a crew document with a trial notice
+        // across the top of it.
+        if (/^\(?\s*(printed|created|made|generated|exported|written|formatted)\s+(with|using|in|by)\b/i.test(t)
+            && /\b(demo|demonstration|trial|unregistered|unlicensed|evaluation|free version|fade\s*in|final\s*draft|celtx|writer\s*duet|writersolo|movie\s*magic|highland|slugline|arc\s*studio|scrivener|trelby|scenarist|studiobinder|causality|fadein)\b/i.test(t)) {
+          return true;
+        }
+        if (/\b(demonstration|demo|trial|unregistered|unlicensed|evaluation)\s+(version|copy|mode|edition)\b/i.test(t)) {
+          return true;
+        }
         // Contact details
         if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(t)) return true;
         if (/^(e-?mail|gmail|mail|tel|phone|mobile|contact|address|www|http)\b/i.test(t)) return true;
@@ -3086,32 +3167,8 @@
         // start with a date, a draft marker, a page number, a credit line or
         // contact details. Take the first line that is none of those.
         if (firstHeading > 0) {
-          var frontMatter = raw.slice(0, firstHeading).split(/\r?\n/);
-          // A credit label and the person it credits are on SEPARATE lines in
-          // most scripts:
-          //
-          //     STORY BY
-          //     OLALEKAN AFEEZ (OLAFEEZ)
-          //
-          // The label is recognised and skipped, but the name below it looks
-          // exactly like a title — so one real screenplay was exported with
-          // "OLALEKAN AFEEZ (OLAFEEZ)" printed as the project title on the
-          // cover of every document. The line after a credit is the person
-          // being credited, never the title.
-          var slateCreditRe = /\b(story|written|screenplay|script|scripted|created|adapted|produced|directed|teleplay)\b[^a-z]*\bby\b|^by\b/i;
-          var slateAfterCredit = false;
-          for (var fm = 0; fm < frontMatter.length; fm++) {
-            var line = frontMatter[fm].trim();
-            if (!line) continue;
-            if (slateCreditRe.test(line)) { slateAfterCredit = true; continue; }
-            if (slateAfterCredit) { slateAfterCredit = false; continue; }
-            if (slateIsNotTitle(line)) continue;
-            window.slateScriptTitle = line
-              .replace(/^(title|script title|episode title)\s*[:\-–]\s*/i, '')
-              .replace(/\s+/g, ' ')
-              .trim();
-            break;
-          }
+          window.slateScriptTitle =
+            slateTitleFromFrontMatter(raw.slice(0, firstHeading).split(/\r?\n/));
         }
         // Nothing in the front matter was a title. Fall back to the file
         // the filmmaker uploaded, which is where the title usually lives when

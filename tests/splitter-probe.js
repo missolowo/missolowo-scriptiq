@@ -76,7 +76,11 @@ const api = new Function('window', 'console',
      'function slateTypeForHeading',
      'function slateRowsIn',
      'function slateEighthsFromRows', 'function slateSceneNumbersIn',
-     'function slateIsNotTitle', 'function slateSceneMarksIn',
+     // slateIsNotTitle, and the front-matter title scan that calls it —
+     // lifted out of the splitter on 29 Dec so it could be tested on its
+     // own. The splitter still calls it, so the sandbox needs both.
+     'function slateIsNotTitle', 'function slateTitleFromFrontMatter',
+     'function slateSceneMarksIn',
      'function slateRecordNumbers', 'function slateSplitOversize',
      'function splitScriptForProcessing', 'function splitBySize'].map(block).join('\n')
   + '; return { split: splitScriptForProcessing, oversize: slateSplitOversize,'
