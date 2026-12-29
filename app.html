@@ -285,6 +285,145 @@
      step backwards rather than a button, and is deliberately quiet: it is for
      the moment a filmmaker wants to leave, not something to pull them away
      from the work in front of them. */
+  /* ═══════════════════════════════════════════════════════════════════
+     SET LIGHTING — the interior, lit the way the homepage is
+     ═══════════════════════════════════════════════════════════════════
+     The app was flat because it had no light in it. index.html carries two
+     radial gold washes (.hero__wash, .founder__wash) and the app carried
+     none: every surface was the same --ink-1 or --ink-2, so nothing sat in
+     front of anything else. The homepage has only four depth devices in
+     1,749 lines — it is not deep through shadow or texture, it is lit. So
+     this is the homepage's own device carried inward, not a new look.
+
+     Four layers, and they are tokens and classes rather than per-screen CSS
+     so the next view added is lit without anyone remembering to do it.
+
+       --slate-wash    the gold light, positioned as on the homepage
+       --slate-script  a screenplay page's RHYTHM, with no letters in it
+       --lift-panel    a hairline top edge and a cast shadow
+       --slate-falloff the corners dropping away, as a lit set does
+
+     ALL CSS. The screenplay texture is a 2 KB inline SVG and the rest is
+     gradients, so the whole treatment costs no network at all — which is
+     the constraint that matters most for filmmakers on Nigerian mobile
+     data, and the reason a background photograph was never an option. */
+
+  :root {
+    --slate-wash:
+      radial-gradient(58% 46% at 62% 4%,   var(--gold-tint) 0%, transparent 68%),
+      radial-gradient(70% 60% at 18% 100%, var(--gold-tint) 0%, transparent 70%);
+    /* Invented, not anyone's screenplay: action lines, character cues and
+       dialogue at real US-letter margins, drawn as bars. You read
+       "screenplay" off the indent rhythm, and because there are no words
+       there is nothing to compete with the words on top of it. */
+    --slate-script: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MTIiIGhlaWdodD0iNzkyIiB2aWV3Qm94PSIwIDAgNjEyIDc5MiI+PGcgZmlsbD0iI0Y0RUZFNiI+PHJlY3QgeD0iMjY2IiB5PSI3MiIgd2lkdGg9IjU0IiBoZWlnaHQ9IjciIHJ4PSIzIi8+PHJlY3QgeD0iMTgwIiB5PSI4NCIgd2lkdGg9IjE1NyIgaGVpZ2h0PSI3IiByeD0iMyIvPjxyZWN0IHg9IjE4MCIgeT0iOTYiIHdpZHRoPSIxNDMiIGhlaWdodD0iNyIgcng9IjMiLz48cmVjdCB4PSIxODAiIHk9IjEwOSIgd2lkdGg9IjE3NSIgaGVpZ2h0PSI3IiByeD0iMyIvPjxyZWN0IHg9IjI2NiIgeT0iMTMzIiB3aWR0aD0iNDYiIGhlaWdodD0iNyIgcng9IjMiLz48cmVjdCB4PSIxODAiIHk9IjE0NSIgd2lkdGg9IjExMiIgaGVpZ2h0PSI3IiByeD0iMyIvPjxyZWN0IHg9IjI2NiIgeT0iMTcwIiB3aWR0aD0iNDYiIGhlaWdodD0iNyIgcng9IjMiLz48cmVjdCB4PSIxODAiIHk9IjE4MiIgd2lkdGg9IjEwMCIgaGVpZ2h0PSI3IiByeD0iMyIvPjxyZWN0IHg9IjI2NiIgeT0iMjA3IiB3aWR0aD0iNzYiIGhlaWdodD0iNyIgcng9IjMiLz48cmVjdCB4PSIxODAiIHk9IjIxOSIgd2lkdGg9IjEwMCIgaGVpZ2h0PSI3IiByeD0iMyIvPjxyZWN0IHg9IjE4MCIgeT0iMjMxIiB3aWR0aD0iMTUxIiBoZWlnaHQ9IjciIHJ4PSIzIi8+PHJlY3QgeD0iMTgwIiB5PSIyNDMiIHdpZHRoPSIxNDAiIGhlaWdodD0iNyIgcng9IjMiLz48cmVjdCB4PSIxMDgiIHk9IjI2OCIgd2lkdGg9IjE3NiIgaGVpZ2h0PSI3IiByeD0iMyIvPjxyZWN0IHg9IjEwOCIgeT0iMjgwIiB3aWR0aD0iMzIxIiBoZWlnaHQ9IjciIHJ4PSIzIi8+PHJlY3QgeD0iMTA4IiB5PSIyOTIiIHdpZHRoPSIxOTEiIGhlaWdodD0iNyIgcng9IjMiLz48cmVjdCB4PSIxMDgiIHk9IjMxNyIgd2lkdGg9IjI2MCIgaGVpZ2h0PSI3IiByeD0iMyIvPjxyZWN0IHg9IjI2NiIgeT0iMzQxIiB3aWR0aD0iNzQiIGhlaWdodD0iNyIgcng9IjMiLz48cmVjdCB4PSIxODAiIHk9IjM1NCIgd2lkdGg9IjE2MyIgaGVpZ2h0PSI3IiByeD0iMyIvPjxyZWN0IHg9IjE4MCIgeT0iMzY2IiB3aWR0aD0iOTciIGhlaWdodD0iNyIgcng9IjMiLz48cmVjdCB4PSIxODAiIHk9IjM3OCIgd2lkdGg9IjEyNSIgaGVpZ2h0PSI3IiByeD0iMyIvPjxyZWN0IHg9IjEwOCIgeT0iNDAyIiB3aWR0aD0iMjM4IiBoZWlnaHQ9IjciIHJ4PSIzIi8+PHJlY3QgeD0iMTA4IiB5PSI0MTUiIHdpZHRoPSIyMjEiIGhlaWdodD0iNyIgcng9IjMiLz48cmVjdCB4PSIyNjYiIHk9IjQzOSIgd2lkdGg9IjU1IiBoZWlnaHQ9IjciIHJ4PSIzIi8+PHJlY3QgeD0iMTgwIiB5PSI0NTEiIHdpZHRoPSIxMTIiIGhlaWdodD0iNyIgcng9IjMiLz48cmVjdCB4PSIxODAiIHk9IjQ2NCIgd2lkdGg9IjEzNyIgaGVpZ2h0PSI3IiByeD0iMyIvPjxyZWN0IHg9IjI2NiIgeT0iNDg4IiB3aWR0aD0iNTgiIGhlaWdodD0iNyIgcng9IjMiLz48cmVjdCB4PSIxODAiIHk9IjUwMCIgd2lkdGg9IjE1MCIgaGVpZ2h0PSI3IiByeD0iMyIvPjxyZWN0IHg9IjE4MCIgeT0iNTEzIiB3aWR0aD0iMTI3IiBoZWlnaHQ9IjciIHJ4PSIzIi8+PHJlY3QgeD0iMTgwIiB5PSI1MjUiIHdpZHRoPSIxNjEiIGhlaWdodD0iNyIgcng9IjMiLz48cmVjdCB4PSIyNjYiIHk9IjU0OSIgd2lkdGg9IjU4IiBoZWlnaHQ9IjciIHJ4PSIzIi8+PHJlY3QgeD0iMTgwIiB5PSI1NjIiIHdpZHRoPSIxMDIiIGhlaWdodD0iNyIgcng9IjMiLz48cmVjdCB4PSIyNjYiIHk9IjU4NiIgd2lkdGg9IjYyIiBoZWlnaHQ9IjciIHJ4PSIzIi8+PHJlY3QgeD0iMTgwIiB5PSI1OTgiIHdpZHRoPSIxMzYiIGhlaWdodD0iNyIgcng9IjMiLz48cmVjdCB4PSIxMDgiIHk9IjYyMyIgd2lkdGg9IjI2OCIgaGVpZ2h0PSI3IiByeD0iMyIvPjxyZWN0IHg9IjEwOCIgeT0iNjQ3IiB3aWR0aD0iMzMwIiBoZWlnaHQ9IjciIHJ4PSIzIi8+PHJlY3QgeD0iMjY2IiB5PSI2NzIiIHdpZHRoPSI2NiIgaGVpZ2h0PSI3IiByeD0iMyIvPjxyZWN0IHg9IjE4MCIgeT0iNjg0IiB3aWR0aD0iMTM5IiBoZWlnaHQ9IjciIHJ4PSIzIi8+PHJlY3QgeD0iMTA4IiB5PSI3MDgiIHdpZHRoPSIyOTciIGhlaWdodD0iNyIgcng9IjMiLz48cmVjdCB4PSIxMDgiIHk9IjcyMSIgd2lkdGg9IjIwOCIgaGVpZ2h0PSI3IiByeD0iMyIvPjwvZz48L3N2Zz4=");
+    --lift-panel: 0 1px 0 rgba(244,239,230,0.05) inset,
+                  0 20px 44px -26px rgba(0,0,0,0.95);
+    --slate-falloff: radial-gradient(120% 90% at 50% 40%,
+                       transparent 55%, rgba(0,0,0,0.42) 100%);
+    --nav-w: 240px;
+    /* The one colour outside Brand v1.0, approved 29 Dec 2026 for icon
+       accents only. Desaturated so it reads as metal rather than as a
+       second brand colour, and it never touches text, a button or a link. */
+    --steel: #7E93AB;
+  }
+
+  /* The lit field. Fixed rather than absolute so the light stays put while
+     a long breakdown scrolls under it — light comes from the room, not
+     from the page. */
+  .main { position: relative; }
+  .main::before,
+  .main::after {
+    content: ''; position: fixed; inset: 0; left: var(--nav-w);
+    pointer-events: none; z-index: 0;
+  }
+  .main::before { background: var(--slate-wash); }
+  .main::after {
+    background-image: var(--slate-script);
+    background-repeat: repeat;
+    background-size: 460px auto;
+    background-position: 54% top;
+    opacity: 0.035;
+    /* Faded out down the page so it never sits behind a dense table. The
+       texture is atmosphere at the top and gone by the time rows start. */
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,0.35) 55%, transparent 92%);
+    mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,0.35) 55%, transparent 92%);
+  }
+  .main > * { position: relative; z-index: 1; }
+
+  /* The corners falling away. Above the content, below nothing else, and
+     pointer-events:none so it can never eat a click. */
+  body::after {
+    content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 2;
+    background: var(--slate-falloff);
+  }
+
+  /* Panels sit in front of the page rather than being drawn on it.
+     .slate-panel is the class to use from here on; the attribute selectors
+     are a bridge for the seventeen panels still carrying their background
+     inline, and should shrink as those are converted. */
+  .slate-panel, .empty-state, .prod-empty,
+  [style*="--ink-2"], [style*="#1B1D22"] { box-shadow: var(--lift-panel); }
+
+  /* The sidebar carries the slate's clap rule under the mark. Short, dim,
+     and under the logo rather than across the top: the full-width bright
+     version read as hazard tape and fought the mark, which already carries
+     the clap crown. */
+  /* The element is <nav class="sidebar">, not .nav — the obvious selector
+     silently matched nothing and the stripe simply never appeared.
+     
+     position:relative is scoped to the desktop breakpoint ON PURPOSE. Set
+     unconditionally it sits AFTER the max-width:768px block at line 157 and
+     overrides the sidebar's position:fixed there, dropping the drawer into
+     the flow and pushing the whole page down — the back link went below the
+     fold on a phone. Caught by the browser probe, not by reading.
+     
+     Below 768px the sidebar is already position:fixed, which is its own
+     positioning context, so the stripe anchors correctly without this. */
+  @media (min-width: 769px) { .sidebar { position: relative; } }
+  .sidebar::before {
+    content: ''; position: absolute; top: 74px; left: 26px;
+    width: 92px; height: 5px; z-index: 3; pointer-events: none;
+    background: repeating-linear-gradient(118deg,
+      var(--paper, #F4EFE6) 0 9px, transparent 9px 18px);
+    opacity: 0.22;
+  }
+
+  /* The active row: a lit marker rather than a lit row. A washed row makes
+     the whole sidebar feel heavy; a marker reads as a cue light. */
+  .nav-item.active {
+    background: var(--ink-2); border-left: 0; position: relative;
+  }
+  .nav-item.active::before {
+    content: ''; position: absolute; left: 0; top: 50%;
+    transform: translateY(-50%);
+    width: 3px; height: 22px; border-radius: 0 2px 2px 0;
+    background: var(--gold-bright, #E8C46A);
+    box-shadow: 0 0 10px 1px rgba(212,166,74,0.65);
+  }
+  .nav-item.active svg { filter: drop-shadow(0 0 6px rgba(212,166,74,0.6)); }
+
+  /* Icon accents. ONE element inside an icon takes the colour — the slate's
+     clap bar, the board's header column — while the outline stays neutral.
+     Tinting a whole icon gold was tried and rejected on sight: gold means
+     "you are here", and a permanently gold Productions icon left the active
+     item indistinguishable from a resting one. Call Sheets takes no accent
+     because cream IS the resting colour, so it would have changed nothing. */
+  .nav-item svg .ac { stroke: var(--text-2, #B5AFA3); }
+  .nav-item[data-mod="productions"] svg .ac { stroke: var(--gold, #D4A64A); }
+  .nav-item[data-mod="center"]      svg .ac { stroke: var(--gold, #D4A64A); }
+  .nav-item[data-mod="scheduling"]  svg .ac { stroke: var(--steel); }
+  .nav-item.active svg .ac { stroke: currentColor; }
+
+  /* Coming Soon, set further apart by weight rather than by colour. The
+     .soon class and its hover-off already existed at line 127 — this only
+     deepens the fade from 0.85 to 0.45, because at 0.85 the muted rows read
+     as loud as the live ones once the live ones are lit. The icons go
+     further still: a glyph holds its shape at low opacity better than text
+     does, so it needs more fade to sit back the same amount. */
+  .nav-item.soon { opacity: 0.45; }
+  .nav-item.soon svg { opacity: 0.78; }
+
   .ws-back {
     display: inline-flex; align-items: center; gap: var(--s-2);
     /* Vertical padding so the hit area clears 24px on a phone. Without it
@@ -539,12 +678,12 @@
       <svg viewBox="0 0 20 20" fill="none" stroke-width="1.5"><path d="M3 9.5 10 4l7 5.5V16a1 1 0 0 1-1 1h-3v-5H7v5H4a1 1 0 0 1-1-1V9.5Z" stroke-linejoin="round"/></svg>
       Home
     </a>
-    <a class="nav-item" href="#productions">
-      <svg viewBox="0 0 20 20" fill="none" stroke-width="1.5"><path d="M2 6a1 1 0 0 1 1-1h4l1.5 2H17a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6Z" stroke-linejoin="round"/></svg>
+    <a class="nav-item" href="#productions" data-mod="productions">
+      <svg viewBox="0 0 20 20" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.4" y="6.6" width="13.2" height="9.8" rx="1.4"/><path d="M5.6 6.6V4.9a1.4 1.4 0 0 1 1.4-1.4h10.6a1.4 1.4 0 0 1 1.4 1.4v8.3a1.4 1.4 0 0 1-1.4 1.4h-1.6"/><path class="ac" d="M2.4 9.7h13.2"/></svg>
       Productions
     </a>
-    <a class="nav-item" href="#center">
-      <svg viewBox="0 0 20 20" fill="none" stroke-width="1.5"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg>
+    <a class="nav-item" href="#center" data-mod="center">
+      <svg viewBox="0 0 20 20" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7.1"/><circle class="ac" cx="10" cy="10" r="2.5"/><path d="M10 2.9v4.6M16.1 13.6l-4-2.3M3.9 13.6l4-2.3"/></svg>
       Production Center
     </a>
       <!-- Hidden until built. A nav item that leads nowhere is a bug, not a
@@ -559,12 +698,12 @@
       Exports
     </a>
    -->
-      <a class="nav-item" href="#home">
-      <svg viewBox="0 0 20 20" fill="none" stroke-width="1.5"><rect x="3" y="4" width="14" height="13" rx="1"/><path d="M3 8h14M7 2v4M13 2v4" stroke-linecap="round"/></svg>
+      <a class="nav-item" href="#home" data-mod="scheduling">
+      <svg viewBox="0 0 20 20" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path class="ac" d="M3 4.4h3.1M3 8.1h3.1M3 11.8h3.1M3 15.5h3.1" stroke-width="2"/><path d="M8.4 4.4h8.6M8.4 8.1h5.6M8.4 11.8h8.6M8.4 15.5h4.2"/></svg>
       Scheduling
     </a>
-    <a class="nav-item" href="#home">
-      <svg viewBox="0 0 20 20" fill="none" stroke-width="1.5"><rect x="3" y="3" width="14" height="14" rx="1"/><path d="M7 7h6M7 10h6M7 13h3" stroke-linecap="round"/></svg>
+    <a class="nav-item" href="#home" data-mod="callsheets">
+      <svg viewBox="0 0 20 20" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4.6" y="2.4" width="10.8" height="15.2" rx="1.4"/><path d="M4.6 6.2h10.8" stroke-width="2.6"/><path d="M7 10h6M7 13.2h3.8"/></svg>
       Call Sheets
     </a>
 
@@ -588,7 +727,10 @@
         Send Feedback
       </a>
       <a class="nav-item" style="padding-left:0" href="#settings">
-        <svg viewBox="0 0 20 20" fill="none" stroke-width="1.5"><circle cx="10" cy="10" r="2.5"/><path d="M10 3v2M10 15v2M3 10h2M15 10h2M5 5l1.4 1.4M13.6 13.6 15 15M15 5l-1.4 1.4M6.4 13.6 5 15" stroke-linecap="round"/></svg>
+        <svg viewBox="0 0 20 20" fill="none" stroke-width="1.5"><!-- An eight-tooth gear, generated so the teeth sit at even angles. It
+             replaced a circle-with-rays that read as a brightness control rather
+             than settings: at 18px rounded teeth blur into a sunburst, which is
+             exactly how the old one went wrong, so the tops are flat. --><path d="M8.74 4.13 L8.54 2.03 L11.46 2.03 L11.26 4.13 L13.25 4.96 L14.61 3.34 L16.66 5.39 L15.04 6.75 L15.87 8.74 L17.97 8.54 L17.97 11.46 L15.87 11.26 L15.04 13.25 L16.66 14.61 L14.61 16.66 L13.25 15.04 L11.26 15.87 L11.46 17.97 L8.54 17.97 L8.74 15.87 L6.75 15.04 L5.39 16.66 L3.34 14.61 L4.96 13.25 L4.13 11.26 L2.03 11.46 L2.03 8.54 L4.13 8.74 L4.96 6.75 L3.34 5.39 L5.39 3.34 L6.75 4.96Z"/><circle cx="10" cy="10" r="2.7"/></svg>
         Settings
       </a>
       <a class="nav-item" style="padding-left:0" href="#help">
@@ -1982,15 +2124,96 @@
       // Is this front-matter line something other than the title?
       // Title pages open with dates, drafts, page numbers, credits and
       // contact details far more often than with the title itself.
+      // ── The title, out of the front matter ──
+      //
+      // Lifted out of the splitter so it can be tested on its own. It never
+      // could be before: the loop lived inline inside a much larger function
+      // that needs a DOM and a whole script to run, so the only thing any
+      // probe could reach was the line filter it calls. A real screenplay
+      // went out with a credit line as its title, and a second with a trial
+      // watermark, and neither was a case a test could have caught.
+      //
+      // Returns null when nothing in the front matter looks like a title, so
+      // the caller can fall back to the uploaded filename.
+      function slateTitleFromFrontMatter(lines) {
+        // A credit label and the person it credits are on SEPARATE lines in
+        // most scripts:
+        //
+        //     STORY BY
+        //     OLALEKAN AFEEZ (OLAFEEZ)
+        //
+        // The label is recognised and skipped, but the name below it looks
+        // exactly like a title — so one real screenplay was exported with
+        // "OLALEKAN AFEEZ (OLAFEEZ)" printed as the project title on the
+        // cover of every document. The line after a credit is the person
+        // being credited, never the title.
+        var creditRe = /\b(story|written|screenplay|script|scripted|created|adapted|produced|directed|teleplay)\b[^a-z]*\bby\b|^by\b/i;
+        var afterCredit = false;
+        for (var fm = 0; fm < (lines || []).length; fm++) {
+          var line = String(lines[fm] == null ? '' : lines[fm]).trim();
+          if (!line) continue;
+          if (creditRe.test(line)) { afterCredit = true; continue; }
+          if (afterCredit) { afterCredit = false; continue; }
+          if (slateIsNotTitle(line)) continue;
+          return line
+            .replace(/^(title|script title|episode title)\s*[:\-\u2013]\s*/i, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+        }
+        return null;
+      }
+
       function slateIsNotTitle(line) {
         var t = String(line || '').trim();
         if (!t) return true;
         if (t.length < 2 || t.length > 120) return true;
         // Labels and status markers
+        // A draft marker rarely stands alone: title pages say "Second Draft",
+        // "Final Draft", "Shooting Draft". Anchored at the start, so a film
+        // actually called "The Final Draft" still reads as a title.
+        //
+        // The colours are the real ones. A production revises on white, then
+        // blue, pink, yellow, green and goldenrod, in that order, and a page
+        // reading "Pink Revision" is telling a crew which revision they are
+        // holding — not what the film is called.
+        if (/^((first|second|third|fourth|fifth|sixth|final|shooting|production|early|rough|working|white|blue|pink|yellow|green|goldenrod|salmon|buff|cherry|tan)\s+)*(draft|revision|rewrite|pass)\b/i.test(t)) return true;
         if (/^(fade in|fade out|screenplay|draft|revision|revised|copyright|\u00a9|all rights|confidential|page\b)/i.test(t)) return true;
         // Credit lines: "STORY BY", "WRITTEN AND SCRIPTED BY", "by ..."
         if (/\b(story|written|screenplay|script|scripted|created|adapted|produced|directed|teleplay)\b[^a-z]*\bby\b/i.test(t)) return true;
         if (/^by\b/i.test(t)) return true;
+        // ── The watermark a trial version stamps on the export ──
+        //
+        // A filmmaker signed up on 28 December and ran his first breakdown two
+        // minutes later. His production came out titled:
+        //
+        //     (Printed with the demonstration version of Fade In)
+        //
+        // Fade In's trial stamps that on the first page, so it sat above the
+        // real title and was taken as one — printed on the cover of all three
+        // documents. The first thing he ever saw Slate produce.
+        //
+        // Someone writing on a trial version is exactly the person trying a
+        // new tool for the first time, so this is a first-impression bug
+        // rather than an edge case.
+        //
+        // Two rules rather than a list of exact strings: the stamps differ by
+        // product and by version, and a list of remembered ones would be
+        // guesswork dressed as coverage. The first catches a software credit
+        // — "printed/created/made with X" where X is a trial word or a
+        // screenwriting tool. The second catches a bare trial marker on its
+        // own line.
+        //
+        // Permissive on purpose. Rejecting a real title costs the next line
+        // or the uploaded filename, which is usually the title anyway.
+        // Accepting a watermark costs a crew document with a trial notice
+        // across the top of it.
+        if (/^\(?\s*(printed|created|made|generated|exported|written|formatted)\s+(with|using|in|by)\b/i.test(t)
+            && /\b(demo|demonstration|trial|unregistered|unlicensed|evaluation|free version|fade\s*in|final\s*draft|celtx|writer\s*duet|writersolo|movie\s*magic|highland|slugline|arc\s*studio|scrivener|trelby|scenarist|studiobinder|causality|fadein)\b/i.test(t)) {
+          return true;
+        }
+        if (/\b(demonstration|demo|trial|unregistered|unlicensed|evaluation)\s+(version|copy|mode|edition)\b/i.test(t)) {
+          return true;
+        }
         // Contact details
         if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(t)) return true;
         if (/^(e-?mail|gmail|mail|tel|phone|mobile|contact|address|www|http)\b/i.test(t)) return true;
@@ -3086,32 +3309,8 @@
         // start with a date, a draft marker, a page number, a credit line or
         // contact details. Take the first line that is none of those.
         if (firstHeading > 0) {
-          var frontMatter = raw.slice(0, firstHeading).split(/\r?\n/);
-          // A credit label and the person it credits are on SEPARATE lines in
-          // most scripts:
-          //
-          //     STORY BY
-          //     OLALEKAN AFEEZ (OLAFEEZ)
-          //
-          // The label is recognised and skipped, but the name below it looks
-          // exactly like a title — so one real screenplay was exported with
-          // "OLALEKAN AFEEZ (OLAFEEZ)" printed as the project title on the
-          // cover of every document. The line after a credit is the person
-          // being credited, never the title.
-          var slateCreditRe = /\b(story|written|screenplay|script|scripted|created|adapted|produced|directed|teleplay)\b[^a-z]*\bby\b|^by\b/i;
-          var slateAfterCredit = false;
-          for (var fm = 0; fm < frontMatter.length; fm++) {
-            var line = frontMatter[fm].trim();
-            if (!line) continue;
-            if (slateCreditRe.test(line)) { slateAfterCredit = true; continue; }
-            if (slateAfterCredit) { slateAfterCredit = false; continue; }
-            if (slateIsNotTitle(line)) continue;
-            window.slateScriptTitle = line
-              .replace(/^(title|script title|episode title)\s*[:\-–]\s*/i, '')
-              .replace(/\s+/g, ' ')
-              .trim();
-            break;
-          }
+          window.slateScriptTitle =
+            slateTitleFromFrontMatter(raw.slice(0, firstHeading).split(/\r?\n/));
         }
         // Nothing in the front matter was a title. Fall back to the file
         // the filmmaker uploaded, which is where the title usually lives when
@@ -3633,6 +3832,13 @@
           .toLowerCase()
           .replace(/[‘’'`]s\b/g, '')   // possessive
           .replace(/[‘’'`]/g, '')
+          // "&" becomes the word, before the line below strips it as
+          // punctuation and loses it. The two-names-either-way-round rule at
+          // the bottom reads a joining WORD, so an ampersand that vanishes
+          // here leaves "Ada & Tunde Room" and "Tunde & Ada Room" as
+          // two rooms — the exact fault that rule exists to fix, surviving
+          // in the one spelling nobody thought to type.
+          .replace(/&/g, ' and ')
           .replace(/[^\p{L}\p{N}]+/gu, ' ')
           .replace(/\s+/g, ' ')
           .trim();
@@ -3644,6 +3850,39 @@
         // set simply at "House" must stay "house", not collapse to nothing.
         while (words.length > 1 && SLATE_LOC_STRUCTURAL.indexOf(words[words.length - 1]) !== -1) {
           words.pop();
+        }
+        // ── Two people share a room, and either name can come first ──
+        //
+        // A paying filmmaker's schedule, 28 December, carried one room under two
+        // names — "<A> And <B>'s Guest Room" and "<B> And <A>'s Guest Room",
+        // the two characters swapped round. Her script is her client's and this
+        // repository is public, so the real names are not written here. The
+        // key joined the words in the order written, so they keyed as
+        // two different keys — two rows in
+        // the location report, two groups in the packer, and the packer
+        // groups shoot days by location. A unit gets sent to the same room on
+        // two separate days, and the producer pays for the second trip.
+        //
+        // This was her own request, sent on 9 December: group similar
+        // locations. The spelling half was built and works — "The Williams
+        // mansion" and "The William's mansion" already merge. Word order was
+        // never covered, and it is the half that caught her own script.
+        //
+        // Only when a joining word is present, which is the whole guard. The
+        // obvious fix is to sort EVERY location's words, and it is wrong:
+        // "Room 1 House 2" and "Room 2 House 1" are different rooms that sort
+        // to the same key, and a schedule that merges those sends one unit
+        // where two were needed. A name carrying "and" is a name listing
+        // things that can be listed either way round.
+        //
+        // It also catches a variant already in that script: "Resort Sip And
+        // Paint Room" and a "Paint And Sip" spelling are one room.
+        // "&" became the word "and" up in the normalisation, so only the one
+        // token is looked for here. It must sit BETWEEN two words: a name
+        // opening or closing with "and" is not joining two things.
+        var joiner = words.indexOf('and');
+        if (joiner > 0 && joiner < words.length - 1) {
+          words = words.filter(function (w) { return w !== 'and'; }).sort();
         }
         return words.join('');
       }
@@ -5614,8 +5853,138 @@
           });
         });
 
-        if (!groups.length && !pairs.length) return null;
-        return { groups: groups, pairs: pairs };
+        // ── Names that are nearly, but not quite, the same name ──
+        //
+        // From a real cast list: Olawumi and Olawunmi. Bolaji and Bolai. Tony
+        // and Tonyi. Woman1 and Woman 1. Baba Nla and Babanla. Barman and
+        // Bartender. Mrs Olayinka and Miss Olayinka. The filmmaker confirmed
+        // every one of those is one person, mistyped.
+        //
+        // Slate does NOT join them, and that is a decision rather than a gap.
+        // A wrong merge is invisible: two performers silently become one row,
+        // one cast number, one call time, and nobody finds out until someone
+        // is not on set. The names on the page belong to the writer, so the
+        // page keeps them exactly as written and the discrepancy is shown
+        // instead — which also puts the error where it happened. The founder's
+        // reasoning, and it is the right way round: if the table turns, no
+        // filmmaker should be able to say Slate guessed two names into one.
+        //
+        // Detection is deliberately LOOSE here, the opposite of the merge
+        // rules elsewhere in this file. A false positive costs one line of
+        // text that a filmmaker reads and dismisses. A false negative costs
+        // an actor who was never called. Flagging Kemi and Femi as worth a
+        // look is a fair price for catching Olawumi and Olawunmi.
+        var similar = [], already = {};
+        pairs.forEach(function (p) {
+          already[slateKey(p.shorter) + '|' + slateKey(p.longer)] = true;
+          already[slateKey(p.longer) + '|' + slateKey(p.shorter)] = true;
+        });
+        for (var i = 0; i < list.length; i++) {
+          for (var j = i + 1; j < list.length; j++) {
+            var why = slateNamesLookAlike(list[i].character, list[j].character);
+            if (!why) continue;
+            // Already reported as one name inside another — say it once.
+            if (already[slateKey(list[i].character) + '|' + slateKey(list[j].character)]) continue;
+            similar.push({ a: list[i], b: list[j], why: why });
+          }
+        }
+
+        if (!groups.length && !pairs.length && !similar.length) return null;
+        return { groups: groups, pairs: pairs, similar: similar };
+      }
+
+      // Titles a Nigerian screenplay puts in front of a name. Stripped only
+      // for COMPARISON — "Mrs Olayinka" stays "Mrs Olayinka" everywhere a
+      // human reads it, because Mrs and Miss are how a script tells a married
+      // woman from a single one, and they can be two women in one family.
+      var SLATE_HONORIFIC_RE =
+        /^(?:MR|MRS|MISS|MS|DR|PROF|CHIEF|ALHAJI|ALHAJA|MADAM|MAMA|PAPA|SIR|LADY|ENGR|BARR|PASTOR|IMAM|REV|AUNTY|AUNTIE|UNCLE|BROTHER|SISTER)\s+/;
+
+      // Two words for one job. A short list on purpose: it only catches what
+      // is in it, which is why the spelling rules below matter more. These
+      // are the pairs that actually recur in Nollywood scripts, where an
+      // unnamed role is written however the writer thought of it that day.
+      var SLATE_ROLE_SYNONYMS = [
+        ['BARMAN', 'BARTENDER', 'BARKEEPER', 'BARMAID'],
+        ['WAITER', 'WAITRESS', 'SERVER', 'STEWARD'],
+        ['MAID', 'HOUSEMAID', 'HOUSEGIRL', 'HOUSEHELP', 'HOUSEBOY'],
+        ['DRIVER', 'CHAUFFEUR'],
+        ['GATEMAN', 'SECURITY', 'SECURITYMAN', 'GUARD', 'WATCHMAN'],
+        ['POLICEMAN', 'POLICEWOMAN', 'POLICEOFFICER', 'COP'],
+        ['DOCTOR', 'PHYSICIAN'],
+        ['RECEPTIONIST', 'FRONTDESK']
+      ];
+
+      // ── One letter MORE, not one letter DIFFERENT ──
+      //
+      // The confirmed typos are all a slip of the finger that added or
+      // dropped a letter: Olawumi / Olawunmi, Bolaji / Bolai, Tony / Tonyi.
+      // Every one is the same letters with one extra or one missing.
+      //
+      // Substitutions are excluded, and that is the whole point of this
+      // function. In Yoruba a single changed consonant is not a typo, it is
+      // a different person — Bayo and Tayo, Kemi and Femi, Bola and Bolu,
+      // Dayo and Sayo. Counting substitutions fires the notice on a large
+      // share of ordinary Nigerian cast lists, and a notice that cries wolf
+      // on Bayo and Tayo will not be read on the day it says Olawumi and
+      // Olawunmi. It teaches filmmakers to ignore us, which costs more than
+      // the one pair it would catch.
+      //
+      // Equal lengths therefore return false immediately: two names the
+      // same length can only differ by substitution.
+      function slateWithinOneEdit(a, b) {
+        if (a.length === b.length) return false;
+        if (Math.abs(a.length - b.length) > 1) return false;
+        var i = 0, j = 0, slips = 0;
+        while (i < a.length && j < b.length) {
+          if (a[i] === b[j]) { i++; j++; continue; }
+          if (++slips > 1) return false;
+          if (a.length > b.length) i++;
+          else if (b.length > a.length) j++;
+          else { i++; j++; }
+        }
+        return slips + (a.length - i) + (b.length - j) <= 1;
+      }
+
+      function slateNamesLookAlike(a, b) {
+        var ka = slateKey(a), kb = slateKey(b);
+        if (!ka || !kb || ka === kb) return '';
+        var ta = ka.replace(/\s+/g, ''), tb = kb.replace(/\s+/g, '');
+        // Baba Nla / Babanla, Woman1 / Woman 1. The same letters in the same
+        // order; only the spacing moved.
+        if (ta === tb) return 'the same letters, spaced differently';
+        // Mrs Olayinka / Miss Olayinka.
+        var ha = ka.replace(SLATE_HONORIFIC_RE, '').trim();
+        var hb = kb.replace(SLATE_HONORIFIC_RE, '').trim();
+        if (ha && ha === hb && ha !== ka + '|') {
+          if (ka !== ha || kb !== hb) return 'the same name under a different title';
+        }
+        // Barman / Bartender.
+        for (var g = 0; g < SLATE_ROLE_SYNONYMS.length; g++) {
+          if (SLATE_ROLE_SYNONYMS[g].indexOf(ta) !== -1
+              && SLATE_ROLE_SYNONYMS[g].indexOf(tb) !== -1) {
+            return 'two words for the same job';
+          }
+        }
+        // Olawumi / Olawunmi, Bolaji / Bolai, Tony / Tonyi. Four characters
+        // is the floor: below it, one character apart is usually two real
+        // names — Ade and Ada, Bola and Bolu.
+        if (ta.length >= 4 && tb.length >= 4 && slateWithinOneEdit(ta, tb)) {
+          return 'the same letters with one added or dropped';
+        }
+        return '';
+      }
+
+      // "scenes 4, 9 and 22", capped so one busy character cannot push the
+      // notice off the page. The scene numbers are the point of showing this
+      // at all: a filmmaker who sees one spelling in scene 4 and another in
+      // scene 5 can tell at a glance which is the typo.
+      function slateScenesPhrase(c) {
+        var list = (c && c.scenes) || [];
+        if (!list.length) return '';
+        var shown = list.slice(0, 6).join(', ');
+        return ' (scene' + (list.length === 1 ? ' ' : 's ') + shown
+             + (list.length > 6 ? ' and ' + (list.length - 6) + ' more' : '') + ')';
       }
 
       // ── A name that is in the cast AND in the background ──
@@ -5668,7 +6037,8 @@
         var r = slateCastReview(characters);
         var overlaps = slateCastInBackground(scenes);
         if (!r && !overlaps.length) return '';
-        r = r || { groups: [], pairs: [] };
+        r = r || { groups: [], pairs: [], similar: [] };
+        r.similar = r.similar || [];
         var bits = [];
         overlaps.forEach(function (o) {
           var one = o.scenes.length === 1;
@@ -5681,6 +6051,14 @@
           bits.push('<strong>' + p.shorter + '</strong> (' + p.shortTotal + ' scene'
             + (p.shortTotal === 1 ? '' : 's') + ') and <strong>' + p.longer + '</strong> ('
             + p.longTotal + ') may be the same person.');
+        });
+        // The scene numbers are what make this usable: one spelling in scene
+        // 4 and another in scene 5 is a typo you can see, rather than a claim
+        // you have to take on trust.
+        r.similar.forEach(function (s) {
+          bits.push('<strong>' + s.a.character + '</strong>' + slateScenesPhrase(s.a)
+            + ' and <strong>' + s.b.character + '</strong>' + slateScenesPhrase(s.b)
+            + ' are ' + s.why + '.');
         });
         r.groups.forEach(function (g) {
           bits.push('<strong>' + g + '</strong> reads as a group rather than one performer — '
@@ -5747,7 +6125,31 @@
         // reads like one. "INT. MAMA BOLA HOUSE - KITCHEN" has no time, and
         // calling "KITCHEN" the time would put it in the wrong column.
         var tod = '';
-        var parts = line.split(/\s[—–-]\s|\s{2,}/);
+        // ── A dash does not always have a space on both sides ──
+        //
+        // This required whitespace EITHER SIDE of the dash, so a real
+        // heading on a paying filmmaker's script, "Resort/Bedroom– Night 6",
+        // was not split at all. The whole tail stayed in the location, which
+        // then read as a place with a time of day and a story day inside it
+        // — and the location report carried it as somewhere a unit could be
+        // sent.
+        //
+        // Whitespace on ONE side is now enough, and that is the whole guard:
+        // a hyphen inside a word has whitespace on neither side, so
+        // DRIVE-IN, T-JUNCTION and MOTHER-IN-LAW'S HOUSE are untouched. Only
+        // a dash that someone typed as a separator and spaced carelessly is
+        // treated as one.
+        //
+        // The number stays with the time of day, exactly as written: "Night
+        // 6" is what the script says, and deciding that 6 means story day 6
+        // would be a guess. The filmmaker reads their own words back.
+        //
+        // The \s{2,} alternative is dead and has been since before this
+        // change: `line` has already had every run of whitespace collapsed to
+        // a single space a few lines above, so a run of two or more can never
+        // reach here. Kept rather than removed because removing it is a
+        // behaviour-free edit to a locked module, but do not rely on it.
+        var parts = line.split(/\s[—–-]\s*|[—–-]\s|\s{2,}/);
         if (parts.length > 1) {
           var tail = parts[parts.length - 1].trim();
           if (/^(?:LATE |EARLY |CONTINUOUS|MOMENTS |SAME |LATER)?\s*(DAY|DAYLIGHT|NIGHT|DAWN|DUSK|SUNSET|SUNDOWN|SUNRISE|MORNING|EVENING|AFTERNOON|CONTINUOUS|LATER|SAME|MOMENTS LATER|MONTHS PASSING|ONE YEAR PASSING)\b/i.test(tail)

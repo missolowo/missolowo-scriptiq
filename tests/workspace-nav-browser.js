@@ -119,6 +119,95 @@ function ok(label, cond, detail) {
     ok('  ...and the text names the next step, not the absence',
        (await cta.innerText()).trim().toLowerCase().includes('script'));
 
+    // ── Set lighting ──
+    //
+    // Every one of these is a decoration that fails SILENTLY. A selector
+    // that matches nothing renders nothing and throws nothing: the clap
+    // stripe was written against .nav when the element is
+    // <nav class="sidebar">, and it simply never appeared. Nothing in a
+    // text probe or a page-load check would ever have said so.
+
+    const lit = await page.evaluate(() => {
+      const main = document.querySelector('.main');
+      const sb = document.querySelector('.sidebar');
+      const act = document.querySelector('.nav-item.active');
+      const g = (el, pe) => el ? getComputedStyle(el, pe) : null;
+      return {
+        wash:     g(main, '::before').backgroundImage,
+        script:   g(main, '::after').backgroundImage,
+        falloff:  g(document.body, '::after').backgroundImage,
+        vigClicks: g(document.body, '::after').pointerEvents,
+        clap:     g(sb, '::before').backgroundImage,
+        clapW:    g(sb, '::before').width,
+        marker:   act ? g(act, '::before').backgroundColor : null,
+        markerW:  act ? g(act, '::before').width : null,
+        soon:     g(document.querySelector('.nav-item.soon'), null).opacity,
+        navW:     getComputedStyle(document.documentElement).getPropertyValue('--nav-w').trim()
+      };
+    });
+
+    ok('the gold wash is on the field', /gradient/.test(lit.wash), lit.wash);
+    ok('the screenplay texture is there', /url\(/.test(lit.script), lit.script.slice(0, 40));
+    ok('the corners fall away', /gradient/.test(lit.falloff), lit.falloff);
+    ok('  ...and the falloff can never eat a click', lit.vigClicks === 'none',
+       'it covers the whole viewport at z-index 2');
+    ok('the clap stripe is attached to the sidebar', /gradient/.test(lit.clap),
+       'written against .nav once, which matches nothing — the element is .sidebar');
+    ok('  ...and is short, not a band across the top', parseFloat(lit.clapW) < 140,
+       lit.clapW);
+    ok('the active marker is lit gold', /rgb/.test(lit.marker || ''), lit.marker);
+    ok('  ...and is a marker, not a whole row', parseFloat(lit.markerW) <= 4, lit.markerW);
+    ok('Coming Soon sits back', parseFloat(lit.soon) <= 0.5, lit.soon);
+    // The wash is offset by --nav-w so it starts where the sidebar ends. If
+    // that token and the real sidebar ever disagree, the light either spills
+    // over the nav or leaves a dark band beside it.
+    const realNav = await page.locator('.sidebar').evaluate(el => el.getBoundingClientRect().width);
+    ok('the light starts exactly where the sidebar ends',
+       view.width < 900 || Math.abs(parseFloat(lit.navW) - realNav) < 2,
+       '--nav-w ' + lit.navW + ' vs measured ' + Math.round(realNav));
+
+    // Icon accents: one element tinted, the outline left neutral.
+    //
+    // RESTING state, measured by lifting .active off every row first and
+    // putting it back after. The back-link assertions above navigate to
+    // Productions, which makes Productions ACTIVE — and an active item's
+    // accent is deliberately currentColor, so measuring it there reads the
+    // active gold and says nothing about how the icon rests. The first run
+    // asserted a resting colour against an active element and failed on
+    // correct CSS.
+    //
+    // Done in the page rather than by clicking Home, because on a phone the
+    // sidebar is behind the hamburger and the click times out off-viewport.
+    const acc = await page.evaluate(() => {
+      const wasActive = [...document.querySelectorAll('.nav-item.active')];
+      wasActive.forEach(el => el.classList.remove('active'));
+      const pick = m => {
+        const a = document.querySelector('.nav-item[data-mod="' + m + '"]');
+        if (!a) return null;
+        const el = a.querySelector('svg .ac');
+        return { accent: el ? getComputedStyle(el).stroke : null,
+                 outline: getComputedStyle(a.querySelector('svg')).stroke };
+      };
+      const out = { productions: pick('productions'), scheduling: pick('scheduling'),
+                    callsheets: pick('callsheets') };
+      wasActive.forEach(el => el.classList.add('active'));
+      return out;
+    });
+    ok('Productions carries a gold accent',
+       /212, *166, *74|rgb\(212/.test(acc.productions.accent || ''), JSON.stringify(acc.productions));
+    ok('  ...on a neutral outline, so gold still means "you are here"',
+       acc.productions.outline !== acc.productions.accent,
+       JSON.stringify(acc.productions));
+    ok('Scheduling carries the steel accent',
+       /126, *147, *171|rgb\(126/.test(acc.scheduling.accent || ''), JSON.stringify(acc.scheduling));
+    // Call Sheets has no .ac element at all, which is why accent comes back
+    // null. That is the decision, not an oversight: cream IS the resting
+    // icon colour, so a "cream accent" would have changed nothing on screen.
+    // The portrait-page silhouette is what separates it.
+    ok('Call Sheets carries no accent element at all',
+       acc.callsheets === null || acc.callsheets.accent === null,
+       JSON.stringify(acc.callsheets));
+
     await page.close();
   }
 
