@@ -41,16 +41,34 @@ function block(startNeedle) {
   }
   return APP.slice(s, end);
 }
+// A declaration ends at its semicolon, not at the end of its first line.
+// This used to slice to the newline, which silently returned "var X =" for
+// any constant whose value sits on the line below — a SyntaxError in the
+// sandbox, reported as one failing probe while all of its assertions
+// quietly left the suite total.
 function line(needle) {
   const s = APP.indexOf(needle);
   if (s < 0) { console.error('NOT FOUND: ' + needle); process.exit(1); }
-  return APP.slice(s, APP.indexOf('\n', s));
+  const end = APP.indexOf(';', s);
+  if (end < 0) { console.error('NO SEMICOLON AFTER: ' + needle); process.exit(1); }
+  return APP.slice(s, end + 1);
 }
 
 const SRC = [
   block('function slateKey'),
   block('function slateCastKey'),
   line('var SLATE_GROUP_CAST'),
+  // slateCastReview now also reports names that are NEARLY the same name,
+  // so its new readers have to come into the sandbox with it. Leaving them
+  // out does not fail an assertion — it throws, and a probe that throws
+  // takes all of its assertions with it, so the suite total drops silently
+  // while reporting a single failure. That has now happened three times in
+  // one week to three different probes.
+  line('var SLATE_HONORIFIC_RE'),
+  line('var SLATE_ROLE_SYNONYMS'),
+  block('function slateWithinOneEdit'),
+  block('function slateNamesLookAlike'),
+  block('function slateScenesPhrase'),
   block('function slateCastReview'),
   // The review note now also names a cast member who appears in the
   // background of the same scene, so the sandbox needs that reader too.
@@ -116,8 +134,18 @@ console.log('\nA shorter name that is not a shortening is left alone');
   // it is a different name, and flagging it teaches people to ignore us.
   ok('Ada and Adaeze are not flagged',
      api.review([ch('Ada', 5), ch('Adaeze', 3)]) === null);
-  ok('Tade and Tadeo are not flagged',
-     api.review([ch('Tade', 4), ch('Tadeo', 2)]) === null);
+  // CHANGED 29 Dec, deliberately. Slate now also reports names that are the
+  // same letters with one added or dropped, because a filmmaker confirmed
+  // Olawumi/Olawunmi, Bolaji/Bolai and Tony/Tonyi were each one person
+  // mistyped. Tade and Tadeo are two names and share that exact shape — a
+  // four-letter name with one letter added — so no rule separates them from
+  // Tony and Tonyi, which is real. They are now flagged.
+  //
+  // This is a notice, never a merge: the cast list keeps both names and both
+  // cast numbers. The cost is one line the filmmaker dismisses. Substitutions
+  // are still excluded, which is what keeps Bayo and Tayo out of it.
+  ok('Tade and Tadeo ARE now flagged, as a question and not a merge',
+     !!api.review([ch('Tade', 5), ch('Tadeo', 3)]));
   ok('a one-word name inside another one-word name is not flagged',
      api.review([ch('Bay', 1), ch('Bayo', 9)]) === null,
      'containment only counts across a word boundary');

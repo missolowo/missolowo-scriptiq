@@ -5654,8 +5654,138 @@
           });
         });
 
-        if (!groups.length && !pairs.length) return null;
-        return { groups: groups, pairs: pairs };
+        // ── Names that are nearly, but not quite, the same name ──
+        //
+        // From a real cast list: Olawumi and Olawunmi. Bolaji and Bolai. Tony
+        // and Tonyi. Woman1 and Woman 1. Baba Nla and Babanla. Barman and
+        // Bartender. Mrs Olayinka and Miss Olayinka. The filmmaker confirmed
+        // every one of those is one person, mistyped.
+        //
+        // Slate does NOT join them, and that is a decision rather than a gap.
+        // A wrong merge is invisible: two performers silently become one row,
+        // one cast number, one call time, and nobody finds out until someone
+        // is not on set. The names on the page belong to the writer, so the
+        // page keeps them exactly as written and the discrepancy is shown
+        // instead — which also puts the error where it happened. The founder's
+        // reasoning, and it is the right way round: if the table turns, no
+        // filmmaker should be able to say Slate guessed two names into one.
+        //
+        // Detection is deliberately LOOSE here, the opposite of the merge
+        // rules elsewhere in this file. A false positive costs one line of
+        // text that a filmmaker reads and dismisses. A false negative costs
+        // an actor who was never called. Flagging Kemi and Femi as worth a
+        // look is a fair price for catching Olawumi and Olawunmi.
+        var similar = [], already = {};
+        pairs.forEach(function (p) {
+          already[slateKey(p.shorter) + '|' + slateKey(p.longer)] = true;
+          already[slateKey(p.longer) + '|' + slateKey(p.shorter)] = true;
+        });
+        for (var i = 0; i < list.length; i++) {
+          for (var j = i + 1; j < list.length; j++) {
+            var why = slateNamesLookAlike(list[i].character, list[j].character);
+            if (!why) continue;
+            // Already reported as one name inside another — say it once.
+            if (already[slateKey(list[i].character) + '|' + slateKey(list[j].character)]) continue;
+            similar.push({ a: list[i], b: list[j], why: why });
+          }
+        }
+
+        if (!groups.length && !pairs.length && !similar.length) return null;
+        return { groups: groups, pairs: pairs, similar: similar };
+      }
+
+      // Titles a Nigerian screenplay puts in front of a name. Stripped only
+      // for COMPARISON — "Mrs Olayinka" stays "Mrs Olayinka" everywhere a
+      // human reads it, because Mrs and Miss are how a script tells a married
+      // woman from a single one, and they can be two women in one family.
+      var SLATE_HONORIFIC_RE =
+        /^(?:MR|MRS|MISS|MS|DR|PROF|CHIEF|ALHAJI|ALHAJA|MADAM|MAMA|PAPA|SIR|LADY|ENGR|BARR|PASTOR|IMAM|REV|AUNTY|AUNTIE|UNCLE|BROTHER|SISTER)\s+/;
+
+      // Two words for one job. A short list on purpose: it only catches what
+      // is in it, which is why the spelling rules below matter more. These
+      // are the pairs that actually recur in Nollywood scripts, where an
+      // unnamed role is written however the writer thought of it that day.
+      var SLATE_ROLE_SYNONYMS = [
+        ['BARMAN', 'BARTENDER', 'BARKEEPER', 'BARMAID'],
+        ['WAITER', 'WAITRESS', 'SERVER', 'STEWARD'],
+        ['MAID', 'HOUSEMAID', 'HOUSEGIRL', 'HOUSEHELP', 'HOUSEBOY'],
+        ['DRIVER', 'CHAUFFEUR'],
+        ['GATEMAN', 'SECURITY', 'SECURITYMAN', 'GUARD', 'WATCHMAN'],
+        ['POLICEMAN', 'POLICEWOMAN', 'POLICEOFFICER', 'COP'],
+        ['DOCTOR', 'PHYSICIAN'],
+        ['RECEPTIONIST', 'FRONTDESK']
+      ];
+
+      // ── One letter MORE, not one letter DIFFERENT ──
+      //
+      // The confirmed typos are all a slip of the finger that added or
+      // dropped a letter: Olawumi / Olawunmi, Bolaji / Bolai, Tony / Tonyi.
+      // Every one is the same letters with one extra or one missing.
+      //
+      // Substitutions are excluded, and that is the whole point of this
+      // function. In Yoruba a single changed consonant is not a typo, it is
+      // a different person — Bayo and Tayo, Kemi and Femi, Bola and Bolu,
+      // Dayo and Sayo. Counting substitutions fires the notice on a large
+      // share of ordinary Nigerian cast lists, and a notice that cries wolf
+      // on Bayo and Tayo will not be read on the day it says Olawumi and
+      // Olawunmi. It teaches filmmakers to ignore us, which costs more than
+      // the one pair it would catch.
+      //
+      // Equal lengths therefore return false immediately: two names the
+      // same length can only differ by substitution.
+      function slateWithinOneEdit(a, b) {
+        if (a.length === b.length) return false;
+        if (Math.abs(a.length - b.length) > 1) return false;
+        var i = 0, j = 0, slips = 0;
+        while (i < a.length && j < b.length) {
+          if (a[i] === b[j]) { i++; j++; continue; }
+          if (++slips > 1) return false;
+          if (a.length > b.length) i++;
+          else if (b.length > a.length) j++;
+          else { i++; j++; }
+        }
+        return slips + (a.length - i) + (b.length - j) <= 1;
+      }
+
+      function slateNamesLookAlike(a, b) {
+        var ka = slateKey(a), kb = slateKey(b);
+        if (!ka || !kb || ka === kb) return '';
+        var ta = ka.replace(/\s+/g, ''), tb = kb.replace(/\s+/g, '');
+        // Baba Nla / Babanla, Woman1 / Woman 1. The same letters in the same
+        // order; only the spacing moved.
+        if (ta === tb) return 'the same letters, spaced differently';
+        // Mrs Olayinka / Miss Olayinka.
+        var ha = ka.replace(SLATE_HONORIFIC_RE, '').trim();
+        var hb = kb.replace(SLATE_HONORIFIC_RE, '').trim();
+        if (ha && ha === hb && ha !== ka + '|') {
+          if (ka !== ha || kb !== hb) return 'the same name under a different title';
+        }
+        // Barman / Bartender.
+        for (var g = 0; g < SLATE_ROLE_SYNONYMS.length; g++) {
+          if (SLATE_ROLE_SYNONYMS[g].indexOf(ta) !== -1
+              && SLATE_ROLE_SYNONYMS[g].indexOf(tb) !== -1) {
+            return 'two words for the same job';
+          }
+        }
+        // Olawumi / Olawunmi, Bolaji / Bolai, Tony / Tonyi. Four characters
+        // is the floor: below it, one character apart is usually two real
+        // names — Ade and Ada, Bola and Bolu.
+        if (ta.length >= 4 && tb.length >= 4 && slateWithinOneEdit(ta, tb)) {
+          return 'the same letters with one added or dropped';
+        }
+        return '';
+      }
+
+      // "scenes 4, 9 and 22", capped so one busy character cannot push the
+      // notice off the page. The scene numbers are the point of showing this
+      // at all: a filmmaker who sees one spelling in scene 4 and another in
+      // scene 5 can tell at a glance which is the typo.
+      function slateScenesPhrase(c) {
+        var list = (c && c.scenes) || [];
+        if (!list.length) return '';
+        var shown = list.slice(0, 6).join(', ');
+        return ' (scene' + (list.length === 1 ? ' ' : 's ') + shown
+             + (list.length > 6 ? ' and ' + (list.length - 6) + ' more' : '') + ')';
       }
 
       // ── A name that is in the cast AND in the background ──
@@ -5708,7 +5838,8 @@
         var r = slateCastReview(characters);
         var overlaps = slateCastInBackground(scenes);
         if (!r && !overlaps.length) return '';
-        r = r || { groups: [], pairs: [] };
+        r = r || { groups: [], pairs: [], similar: [] };
+        r.similar = r.similar || [];
         var bits = [];
         overlaps.forEach(function (o) {
           var one = o.scenes.length === 1;
@@ -5721,6 +5852,14 @@
           bits.push('<strong>' + p.shorter + '</strong> (' + p.shortTotal + ' scene'
             + (p.shortTotal === 1 ? '' : 's') + ') and <strong>' + p.longer + '</strong> ('
             + p.longTotal + ') may be the same person.');
+        });
+        // The scene numbers are what make this usable: one spelling in scene
+        // 4 and another in scene 5 is a typo you can see, rather than a claim
+        // you have to take on trust.
+        r.similar.forEach(function (s) {
+          bits.push('<strong>' + s.a.character + '</strong>' + slateScenesPhrase(s.a)
+            + ' and <strong>' + s.b.character + '</strong>' + slateScenesPhrase(s.b)
+            + ' are ' + s.why + '.');
         });
         r.groups.forEach(function (g) {
           bits.push('<strong>' + g + '</strong> reads as a group rather than one performer — '

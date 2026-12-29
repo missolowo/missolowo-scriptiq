@@ -21,6 +21,7 @@ const PROBES = [
   'merge-probe',       // the merge actually run: are the derived lists right
   'numbering-probe',   // what the # means, and whether we say so
   'cast-probe',        // who is one person, who is two, who is not a person
+  'cast-lookalike-probe', // names that are nearly, but not quite, the same name
   'location-merge-probe', // one room, named either way round
   'japanese-probe', // a Japanese script's scene numbers
   'korean-probe',      // a heading with no INT/EXT word in it at all
