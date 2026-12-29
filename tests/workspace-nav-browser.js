@@ -269,6 +269,39 @@ function ok(label, cond, detail) {
     ok('the steps sit in from the destinations',
        indent.sch > indent.home && indent.cs > indent.home, JSON.stringify(indent));
 
+    // ── The three that used to be dead ──
+    //
+    // Roadmap, Settings and Help pointed at views that were never built.
+    // The handler bails before preventDefault() when the view is missing,
+    // so clicking them did nothing at all — not even the highlight moved.
+    // The markup probe guards the wiring; this guards the behaviour, which
+    // is the half that renders perfectly and does nothing.
+    for (const [label, want] of [['Help','help'], ['Roadmap','roadmap'], ['Settings','settings']]) {
+      const got = await page.evaluate(l => {
+        const a = [...document.querySelectorAll('.nav-item')]
+          .find(x => x.textContent.trim().replace(/\s+/g,' ') === l);
+        a.click();
+        const v = [...document.querySelectorAll('[data-view]')]
+          .find(x => x.classList.contains('active'));
+        return { view: v && v.dataset.view,
+                 cards: v ? v.querySelectorAll('.sv-card').length : 0,
+                 text: v ? v.innerText.replace(/\s+/g,' ').trim().length : 0 };
+      }, label);
+      ok(label + ' actually goes to its own view', got.view === want,
+         'landed on ' + got.view);
+      ok('  ...with something on it', got.cards >= 3 && got.text > 200,
+         JSON.stringify(got));
+    }
+
+    // Settings reads the stored account. Signed out it must say so rather
+    // than showing an empty panel or a stale name.
+    const acct = await page.evaluate(() => {
+      const e = document.getElementById('setAccount');
+      return e ? e.innerText.replace(/\s+/g,' ').trim() : null;
+    });
+    ok('Settings says plainly when nobody is signed in',
+       /not signed in/i.test(acct || ''), JSON.stringify(acct));
+
     await page.close();
   }
 

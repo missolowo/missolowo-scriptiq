@@ -427,6 +427,31 @@
   /* The sidebar's answer when a step is not reachable yet. Amber rather
      than red: nothing has gone wrong, the filmmaker is simply earlier in the
      chain than the thing they clicked. */
+  /* ── Help, Roadmap and Settings ───────────────────────────────────
+     One card system for the three views that used to be dead links. Two
+     columns on a laptop, one on a phone; the cards carry the same lift as
+     every other panel, so these read as part of the app rather than as
+     pages bolted on. */
+  .sv-lede { max-width: 62ch; color: var(--text-2); font-size: var(--t-small); line-height: 1.7; margin: 0 0 var(--s-8); }
+  .sv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--s-6); align-items: start; }
+  .sv-card { background: var(--ink-2); border: 1px solid var(--line-1); border-radius: var(--r-card); padding: var(--s-8); box-shadow: var(--lift-panel); }
+  .sv-card.sv-wide { margin-top: var(--s-6); }
+  .sv-h { font-family: var(--font-display); font-weight: 500; font-size: var(--t-h3, 1.0625rem); color: var(--paper); margin: 0 0 var(--s-4); }
+  .sv-p { color: var(--text-2); font-size: var(--t-small); line-height: 1.7; margin: 0 0 var(--s-4); }
+  .sv-p:last-child { margin-bottom: 0; }
+  .sv-quiet { color: var(--text-3); }
+  .sv-chain { margin: 0 0 var(--s-4); padding-left: var(--s-5); color: var(--text-2); font-size: var(--t-small); line-height: 1.7; }
+  .sv-chain li { margin-bottom: var(--s-3); }
+  .sv-chain li::marker { color: var(--gold); font-weight: 600; }
+  .sv-chain b { color: var(--paper); font-weight: 600; }
+  .sv-links { display: flex; flex-direction: column; gap: var(--s-3); }
+  .sv-link { color: var(--gold); text-decoration: none; border-bottom: 1px solid rgba(212,166,74,0.3); align-self: flex-start; }
+  .sv-link:hover { border-bottom-color: var(--gold); }
+  .sv-row { display: flex; justify-content: space-between; gap: var(--s-4); padding: var(--s-3) 0; border-bottom: 1px solid var(--line-1); font-size: var(--t-small); }
+  .sv-row:last-child { border-bottom: none; }
+  .sv-row dt { color: var(--text-3); }
+  .sv-row dd { color: var(--paper); margin: 0; text-align: right; word-break: break-word; }
+
   .ws-nav-note {
     margin-top: var(--s-3, 12px);
     padding: var(--s-3, 12px) var(--s-4, 16px);
@@ -996,6 +1021,163 @@
         <div class="prod-note">Loading credit packs…</div>
       </div>
     </section>
+
+    <!-- ── Three views that were links to nowhere ──────────────────────
+         Roadmap, Settings and Help sat in the sidebar footer as
+         <a href="#roadmap"> and so on, with no matching [data-view]. The
+         nav handler looks the view up and bails when there is none, so
+         clicking them did nothing at all: no view change, no highlight,
+         not even a scroll. The rule was already written in this file,
+         above the commented-out Scripts and Exports — "a nav item that
+         leads nowhere is a bug, not a roadmap" — and the main rail was
+         audited against it. The footer never was.
+
+         Everything below is material that already exists: the sample
+         PDFs are real files in /docs, the four modules are the ones the
+         sidebar already names, and the privacy page is a real page.
+         Nothing is promised and no date is given. ──────────────────── -->
+
+    <section class="view" data-view="help">
+      <div class="sync-mark">
+        <div class="rule"></div>
+        <div class="label">Getting unstuck</div>
+      </div>
+      <h1 class="page-title">Help</h1>
+
+      <div class="sv-grid">
+        <div class="sv-card">
+          <h2 class="sv-h">The order things happen in</h2>
+          <!-- The single most common confusion: Scheduling and Call Sheets
+               look like places you can go, and they are really stages that
+               each need the one before. The sidebar note says this at the
+               moment of confusion; this says it once, properly. -->
+          <ol class="sv-chain">
+            <li><b>Scene breakdown.</b> Upload your screenplay and Slate reads
+              it scene by scene — cast, locations, props, day or night.</li>
+            <li><b>Shooting schedule.</b> Built from the breakdown, grouping
+              scenes so you shoot a location once rather than four times.</li>
+            <li><b>Call sheet.</b> Built from the schedule, one per shoot day,
+              with who is called and when.</li>
+          </ol>
+          <p class="sv-p">Each stage needs the one above it. You cannot start
+            at the call sheet, the same way a production cannot.</p>
+        </div>
+
+        <div class="sv-card">
+          <h2 class="sv-h">What one credit buys</h2>
+          <p class="sv-p">One credit covers one screenplay all the way
+            through — the breakdown, the schedule and the call sheets — and
+            all three download as PDFs. Re-reading a screenplay you have
+            already run costs nothing.</p>
+          <p class="sv-p">A new account arrives with three.</p>
+        </div>
+
+        <div class="sv-card">
+          <h2 class="sv-h">See what comes out first</h2>
+          <p class="sv-p">Real documents Slate produced, so you know what you
+            are paying for before you spend a credit.</p>
+          <div class="sv-links">
+            <a class="sv-link" href="/docs/sample-script-breakdown.pdf" target="_blank" rel="noopener">Sample scene breakdown</a>
+            <a class="sv-link" href="/docs/sample-shooting-schedule.pdf" target="_blank" rel="noopener">Sample shooting schedule</a>
+            <a class="sv-link" href="/docs/sample-call-sheet.pdf" target="_blank" rel="noopener">Sample call sheet</a>
+          </div>
+        </div>
+
+        <div class="sv-card">
+          <h2 class="sv-h">Something wrong, or something missing</h2>
+          <p class="sv-p">If Slate read your screenplay wrongly, tell us which
+            scene — that is how it gets better, and it is read by the people
+            who build it.</p>
+          <p class="sv-p"><button class="btn-primary" onclick="slateOpenFeedback(); return false;">Send feedback</button></p>
+          <!-- hello@, not support@. copy-probe checks every page against the
+               addresses that are actually routed, and support@ is accepted
+               and dropped. A help page that hands a stuck filmmaker an
+               address nobody reads is worse than giving none. -->
+          <p class="sv-p sv-quiet">Or write to <a class="sv-link" href="mailto:hello@missolowo.com">hello@missolowo.com</a>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" data-view="roadmap">
+      <div class="sync-mark">
+        <div class="rule"></div>
+        <div class="label">What is being built</div>
+      </div>
+      <h1 class="page-title">Roadmap</h1>
+      <p class="sv-lede">Slate covers the paperwork between a finished
+        screenplay and the first day of shooting. These are the parts still
+        being built. No dates — they ship when they are good enough to put a
+        production through.</p>
+
+      <div class="sv-grid">
+        <div class="sv-card">
+          <h2 class="sv-h">Budgeting</h2>
+          <p class="sv-p">A budget drawn from the breakdown itself, so the cast
+            days, locations and shoot days you already have become the numbers
+            rather than a second spreadsheet to keep in step.</p>
+        </div>
+        <div class="sv-card">
+          <h2 class="sv-h">Crew Management</h2>
+          <p class="sv-p">Departments, rates and who is confirmed for which
+            day, carried onto the call sheets.</p>
+        </div>
+        <div class="sv-card">
+          <h2 class="sv-h">Crew Network</h2>
+          <p class="sv-p">Finding the crew in the first place.</p>
+        </div>
+        <div class="sv-card">
+          <h2 class="sv-h">Script Generator</h2>
+          <p class="sv-p">Drafting and reformatting on the way in, so a
+            screenplay that is not in standard format can still be read.</p>
+        </div>
+      </div>
+
+      <div class="sv-card sv-wide">
+        <h2 class="sv-h">Which of these first?</h2>
+        <p class="sv-p">The order is not fixed. If one of these is what stands
+          between you and using Slate on a real production, say so — that is
+          what decides it.</p>
+        <p class="sv-p"><button class="btn-primary" onclick="slateOpenFeedback(); return false;">Tell us</button></p>
+      </div>
+    </section>
+
+    <section class="view" data-view="settings">
+      <div class="sync-mark">
+        <div class="rule"></div>
+        <div class="label">Your account</div>
+      </div>
+      <h1 class="page-title">Settings</h1>
+
+      <div class="sv-grid">
+        <div class="sv-card">
+          <h2 class="sv-h">Account</h2>
+          <!-- Filled by slateRenderSettings from the stored account, so this
+               cannot drift out of step with the strip in the sidebar. -->
+          <div id="setAccount"><p class="sv-p sv-quiet">Not signed in.</p></div>
+        </div>
+
+        <div class="sv-card">
+          <h2 class="sv-h">Preferences</h2>
+          <!-- Honest rather than padded. Slate stores no settings today: the
+               breakdown language is chosen per screenplay on the Workspace,
+               and nothing else is configurable. Saying so is better than a
+               page of toggles that do nothing, which is the fault this whole
+               view exists to fix. -->
+          <p class="sv-p">There is nothing to set yet. The language Slate reads
+            a screenplay in is chosen per screenplay, on the Workspace, and
+            everything else follows your account.</p>
+          <p class="sv-p sv-quiet">If there is a setting you want, that is
+            worth telling us — <a class="sv-link" href="#" onclick="slateOpenFeedback(); return false;">send feedback</a>.</p>
+        </div>
+
+        <div class="sv-card">
+          <h2 class="sv-h">Your screenplays</h2>
+          <p class="sv-p">Your screenplay is read to produce your documents and
+            is not used for anything else. The <a class="sv-link" href="/privacy.html" target="_blank" rel="noopener">privacy page</a>
+            sets out what is kept and for how long.</p>
+        </div>
+      </div>
+    </section>
   </main>
 
   <div class="auth-overlay" id="authOverlay">
@@ -1149,6 +1331,9 @@
          // Load the Productions list when its view becomes active.
         if (target === 'productions' && typeof loadProductionsList === 'function') {
           loadProductionsList();
+        }
+        if (target === 'settings' && typeof window.slateRenderSettings === 'function') {
+          window.slateRenderSettings();
         }
 
         // ── A step inside this page, not a page of its own ──
@@ -1321,7 +1506,46 @@
           authState.style.display = '';
         }
         if (raw && typeof slateRenderResumeOffer === 'function') slateRenderResumeOffer();
+        slateRenderSettings();
       }
+
+      // ── The account, on the Settings view ──
+      // Reads the same stored account the sidebar strip reads, so the two
+      // cannot disagree. Called from gateHomeView, which already runs on
+      // every sign-in and sign-out, because somebody can sign out with
+      // Settings on screen and a stale email left sitting there is worse
+      // than none.
+      function slateRenderSettings() {
+        var el = document.getElementById('setAccount');
+        if (!el) return;
+        var raw = null;
+        try { raw = localStorage.getItem('scriptiq_user'); } catch (e) {}
+        if (!raw) {
+          el.innerHTML = '<p class="sv-p sv-quiet">You are not signed in.</p>';
+          return;
+        }
+        var u = {};
+        try { u = JSON.parse(raw) || {}; } catch (e) {}
+        var isAdmin = u.role === 'admin' || ADMIN_EMAILS.indexOf(u.email) !== -1;
+        function esc(v) {
+          return String(v).replace(/[&<>"]/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+          });
+        }
+        var rows = [
+          ['Name', u.name || (u.email ? u.email.split('@')[0] : 'Filmmaker')],
+          ['Email', u.email || '\u2014'],
+          ['Credits', isAdmin ? '\u221e' : String(u.credits_remaining != null ? u.credits_remaining : 0)]
+        ];
+        el.innerHTML =
+          '<dl style="margin:0 0 var(--s-6)">'
+          + rows.map(function (r) {
+              return '<div class="sv-row"><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd></div>';
+            }).join('')
+          + '</dl>'
+          + '<p class="sv-p"><a class="sv-link" href="#billing">Add credits</a></p>';
+      }
+      window.slateRenderSettings = slateRenderSettings;
 
       // ── Show / hide password ──
       //

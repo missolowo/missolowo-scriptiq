@@ -22,6 +22,7 @@ const PROBES = [
   'numbering-probe',   // what the # means, and whether we say so
   'cast-probe',        // who is one person, who is two, who is not a person
   'fold-heading-probe', // give the model the heading we already read
+  'nav-targets-probe',  // every item in the rail leads somewhere
   'separator-probe', // a dash with a space on only one side
   'title-probe', // the title, read off the front matter
   'cast-lookalike-probe', // names that are nearly, but not quite, the same name
