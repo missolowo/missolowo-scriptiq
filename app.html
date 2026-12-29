@@ -4417,6 +4417,95 @@
       //
       // Returns [{ story_day, scene_number }] in the same order Report 5
       // sorts its groups, so the sentence reads in story order.
+      // ── Stage 2: what has to be carried across a shoot-day gap ──
+      //
+      // Stage 1 says which scenes must match, and already prints each
+      // scene's costume and makeup side by side. So the comparison within a
+      // day is on screen already, and repeating it here would be noise.
+      //
+      // What is NOT on screen is the thing a script supervisor actually
+      // loses: a detail named in one scene of a story day, where the rest
+      // of that story day shoots WEEKS LATER. The white agbada in scene 12
+      // is obvious on the day scene 12 is shot. It is not obvious on day 9,
+      // and nothing in the documents carries it there.
+      //
+      // So this reports only that, and only for story days split across
+      // shoot days. A story day shot in one go needs nothing carried: the
+      // supervisor is standing there.
+      //
+      // It asserts nothing. It does not say two scenes contradict each
+      // other, because it cannot know — costume comes back as free text per
+      // scene and is not tied to a character, so "white agbada" and
+      // "agbada, sleeves rolled" may be an error or the same costume
+      // described twice. A report that guessed would be wrong often, and
+      // the rule here is that one missed warning costs less than one false
+      // accusation: a supervisor who chases two findings that turn out to
+      // be nothing stops reading.
+      //
+      // Costume and makeup_hair only. Props were considered and are noise —
+      // a kitchen knife in one scene of a story day has no business being
+      // in the next, and listing it teaches people to skim.
+      //
+      // Deterministic and free. Every value was read and paid for already;
+      // this is a reading of it, with no model call and no credit.
+      function slateContinuityCarry(group) {
+        if (!group || !group.split) return null;
+        if (!Array.isArray(group.scenes) || group.scenes.length < 2) return null;
+
+        var items = {}, order = [];
+        var label = function (s) {
+          return (s && s.scene_number != null && String(s.scene_number).trim())
+            ? String(s.scene_number) : '\u2014';
+        };
+
+        group.scenes.forEach(function (s) {
+          ['costume', 'makeup_hair'].forEach(function (field) {
+            (s && s[field] ? s[field] : []).forEach(function (raw) {
+              // Runs of space collapsed: the same item comes back spaced
+              // differently between scenes, and "white  AGBADA" is not a
+              // better wording than "White agbada".
+              var text = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+              if (!text) return;
+              // Keyed on the normalised text, so one item named in three
+              // scenes is one line carrying three scene numbers. Only case
+              // and spacing are normalised away — different WORDS stay
+              // different items, because deciding that two wordings mean
+              // one costume is exactly the guess this must not make.
+              var key = field + '|' + slateKey(text);
+              if (!items[key]) {
+                items[key] = { text: text, field: field, scenes: [] };
+                order.push(key);
+              }
+              var l = label(s);
+              if (items[key].scenes.indexOf(l) === -1) items[key].scenes.push(l);
+              // The fullest wording wins the display, measured in words
+              // rather than characters, so a shouty or double-spaced copy
+              // cannot win on length alone.
+              if (text.split(' ').length > items[key].text.split(' ').length) {
+                items[key].text = text;
+              }
+            });
+          });
+        });
+
+        if (!order.length) return null;
+
+        var total = group.scenes.length;
+        var carried = order.map(function (k) { return items[k]; })
+          // Named in some scenes of this story day but not all. An item in
+          // EVERY scene of the day needs no carrying — it is already stated
+          // wherever the supervisor looks.
+          .filter(function (it) { return it.scenes.length < total; });
+
+        if (!carried.length) return null;
+
+        return {
+          story_day: group.story_day,
+          shoot_days: group.shoot_days || [],
+          items: carried
+        };
+      }
+
       function slateContinuitySingles(scenes) {
         var map = {}, order = [];
         (scenes || []).forEach(function (s) {
@@ -6924,6 +7013,29 @@
                       + 'The script describes no costume or makeup on any of these scenes, so '
                       + 'there is nothing recorded to match. Worth a look before the day.</div>'
                     : '')
+                // ── What has to travel between the shoot days ──
+                // Only for a story day that is split. On a day shot in one
+                // go the supervisor is standing there and nothing has to be
+                // carried; printing it anyway is how a report becomes
+                // something people skim.
+                + (function () {
+                    var carry = slateContinuityCarry(g);
+                    if (!carry) return '';
+                    return '<div style="margin-top:10px;padding-top:10px;'
+                      + 'border-top:1px solid var(--line-1,#2E323A)">'
+                      + '<div style="font-size:10px;letter-spacing:2px;text-transform:uppercase;'
+                      + 'color:var(--warn,#C97E3D);margin-bottom:6px">Carry across days '
+                      + slateEscapeHtml(carry.shoot_days.join(', ')) + '</div>'
+                      + carry.items.map(function (it) {
+                          return '<div style="font-size:12px;color:var(--text-2,#B5AFA3);padding:2px 0">'
+                            + slateEscapeHtml(it.text)
+                            + '<span style="color:var(--text-3,#7D786E);font-family:var(--font-data);'
+                            + 'font-size:11px;margin-left:8px">'
+                            + (it.scenes.length === 1 ? 'scene ' : 'scenes ')
+                            + slateEscapeHtml(it.scenes.join(', ')) + ' only</span></div>';
+                        }).join('')
+                      + '</div>';
+                  })()
                 + '</div>';
             }).join('');
           }
@@ -10056,7 +10168,10 @@
           // day reading 1, 1, 9, 9 down that column IS the split, shown
           // rather than announced.
           var slateContRows = [];
+          var slateContCarried = [];
           slatePdfCont.forEach(function (g) {
+            var carry = slateContinuityCarry(g);
+            if (carry) slateContCarried.push(carry);
             g.scenes.forEach(function (s, i) {
               var bits = (s.costume || []).concat(s.makeup_hair || []);
               var d = slateContDays ? slateContDays[Number(s.scene_index)] : undefined;
@@ -10076,6 +10191,43 @@
              { label: 'Costume & Makeup, as the script describes it', width: 95 },
              { label: 'Shoot Day', width: 35, align: 'right' }],
             slateContRows);
+
+          // ── What has to travel between the shoot days ──
+          //
+          // The same reading the page shows, from the same function, so the
+          // screen and the paper cannot drift. Only story days split across
+          // shoot days: on a day shot in one go nothing has to be carried,
+          // because the supervisor is standing there.
+          //
+          // This is the one thing the table above cannot show. A detail
+          // named in scene 12 is obvious on the day scene 12 is shot, and
+          // invisible on day 9 — and the table is ordered by story day, so
+          // the gap between those rows is exactly where it gets lost.
+          if (slateContCarried.length) {
+            pdf.gap(4);
+            pdf.table(
+              [{ label: 'Story Day', width: 32, bold: true, carry: true },
+               { label: 'Carry to', width: 28, gold: true },
+               { label: 'Named in the script', width: 80 },
+               { label: 'Where', width: 40, align: 'right' }],
+              slateContCarried.reduce(function (rows, c) {
+                c.items.forEach(function (it, i) {
+                  rows.push([
+                    i === 0 ? c.story_day : '',
+                    i === 0 ? ('days ' + c.shoot_days.join(', ')) : '',
+                    it.text,
+                    (it.scenes.length === 1 ? 'scene ' : 'scenes ') + it.scenes.join(', ')
+                  ]);
+                });
+                return rows;
+              }, []));
+            pdf.gap(2);
+            pdf.annotation('These story days shoot on more than one day. Each line is a '
+              + 'costume or makeup note the script gives in some of the day\u2019s scenes and '
+              + 'not the rest, so it has to be carried to the later day. Nothing here is a '
+              + 'fault, and nothing here is a judgement about whether two descriptions agree '
+              + '\u2014 only where the script said something and where it did not.');
+          }
 
           // The groups with nothing to match, said once after the table
           // rather than as a note between every pair of rows.
