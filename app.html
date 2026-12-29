@@ -424,6 +424,25 @@
   .nav-item.soon { opacity: 0.45; }
   .nav-item.soon svg { opacity: 0.78; }
 
+  /* The sidebar's answer when a step is not reachable yet. Amber rather
+     than red: nothing has gone wrong, the filmmaker is simply earlier in the
+     chain than the thing they clicked. */
+  .ws-nav-note {
+    margin-top: var(--s-3, 12px);
+    padding: var(--s-3, 12px) var(--s-4, 16px);
+    border: 1px solid var(--amber-line, rgba(212,166,74,0.35));
+    border-radius: var(--r-control, 6px);
+    background: var(--gold-tint);
+    font-size: var(--t-small, 0.8125rem);
+    color: var(--paper, #F3EFE6);
+    line-height: 1.6;
+  }
+
+  /* Scheduling and Call Sheets are steps inside the Workspace, not places of
+     their own. Indented a little so the sidebar reads as one destination with
+     two stages under it, which is what it actually is. */
+  .nav-item.nav-step { padding-left: calc(var(--s-6, 24px) + var(--s-3, 12px)); }
+
   .ws-back {
     display: inline-flex; align-items: center; gap: var(--s-2);
     /* Vertical padding so the hit area clears 24px on a phone. Without it
@@ -698,11 +717,11 @@
       Exports
     </a>
    -->
-      <a class="nav-item" href="#home" data-mod="scheduling">
+      <a class="nav-item nav-step" href="#home" data-mod="scheduling" data-jump="wsScheduleOut">
       <svg viewBox="0 0 20 20" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path class="ac" d="M3 4.4h3.1M3 8.1h3.1M3 11.8h3.1M3 15.5h3.1" stroke-width="2"/><path d="M8.4 4.4h8.6M8.4 8.1h5.6M8.4 11.8h8.6M8.4 15.5h4.2"/></svg>
       Scheduling
     </a>
-    <a class="nav-item" href="#home" data-mod="callsheets">
+    <a class="nav-item nav-step" href="#home" data-mod="callsheets" data-jump="wsCallsheetOut">
       <svg viewBox="0 0 20 20" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4.6" y="2.4" width="10.8" height="15.2" rx="1.4"/><path d="M4.6 6.2h10.8" stroke-width="2.6"/><path d="M7 10h6M7 13.2h3.8"/></svg>
       Call Sheets
     </a>
@@ -857,6 +876,13 @@
             each one downloadable as a PDF. Slate saves as it goes, so if the page
             closes it offers to carry on where it stopped.
           </div>
+          <!-- Answers the sidebar when a step cannot be reached yet. Scheduling
+               and Call Sheets live INSIDE this page rather than on pages of
+               their own, so clicking them used to move the highlight and
+               change nothing at all: a filmmaker clicked Scheduling, saw this
+               same upload box, and had no way to tell whether the feature was
+               broken or simply somewhere they had not found. -->
+          <div class="ws-nav-note" id="wsNavNote" style="display:none"></div>
           <div class="credit-warning" id="creditWarning">You've used all your credits. <a href="#billing" style="color:var(--error);font-weight:600;text-decoration:underline">Add more credits</a> to carry on preparing this screenplay.</div>
         </div>
       </div>
@@ -1123,6 +1149,35 @@
          // Load the Productions list when its view becomes active.
         if (target === 'productions' && typeof loadProductionsList === 'function') {
           loadProductionsList();
+        }
+
+        // ── A step inside this page, not a page of its own ──
+        //
+        // Scheduling and Call Sheets are built INSIDE the Workspace, below
+        // the breakdown, so they point at #home like Home does. Clicking one
+        // moved the highlight and changed nothing on screen: the filmmaker
+        // saw the same upload box and could not tell whether the feature was
+        // broken or just somewhere they had not found.
+        //
+        // Now it goes to the part of the page it names, when that part
+        // exists. When it does not, it SAYS so — and says what has to happen
+        // first, because the chain is the thing people have to learn:
+        // breakdown, then schedule, then call sheet.
+        var jump = this.getAttribute('data-jump');
+        var note = document.getElementById('wsNavNote');
+        if (note) { note.style.display = 'none'; note.textContent = ''; }
+        if (jump) {
+          var dest = document.getElementById(jump);
+          var reachable = dest && dest.offsetParent !== null && dest.innerHTML.trim() !== '';
+          if (reachable) {
+            dest.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else if (note) {
+            note.textContent = this.getAttribute('data-mod') === 'callsheets'
+              ? 'A call sheet is built from your shooting schedule. Start a scene breakdown here, then the schedule, and the call sheet follows.'
+              : 'Your shooting schedule is built from a scene breakdown. Start one here and the schedule follows.';
+            note.style.display = 'block';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
         }
       });
     });
