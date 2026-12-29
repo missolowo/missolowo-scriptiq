@@ -110,7 +110,13 @@ exports.handler = async function(event, context) {
         // Without this somebody still has to guess a role at publishing
         // time. Only stored alongside a yes — a credit line kept against a
         // refusal is a quote waiting to be published by accident.
-        quote_credit:    quote_consent === true && quote_credit
+        // Trimmed BEFORE the truthiness check, not after. "   " is truthy,
+        // so the old order stored an empty string against a yes — and a
+        // consented quote with a blank credit line is a quote attributed to
+        // nobody, which is worse than one with no consent at all because it
+        // looks publishable.
+        quote_credit:    quote_consent === true
+                           && String(quote_credit || '').trim()
                            ? String(quote_credit).trim().slice(0, 120)
                            : null,
         quote_consent_at: quote_consent === true ? new Date().toISOString() : null,

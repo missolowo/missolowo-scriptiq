@@ -56,5 +56,6 @@
  "model-probe": 211,
  "subscribe-run": 41,
  "extract-probe": 23,
- "details-sync-probe": 24
+ "details-sync-probe": 24,
+ "feedback-handler-probe": 22
 }
