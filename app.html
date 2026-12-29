@@ -2964,6 +2964,59 @@
         return Math.max(1, Math.round((Number(rows) || 0) / SLATE_ROWS_PER_PAGE * 8));
       }
 
+      // ── Give the model the heading we already read ──
+      //
+      // A great many scripts put the scene number on its OWN line, with the
+      // slug beneath it:
+      //
+      //     SCENE2
+      //     INTERIOR/NIGHT/OWOLABI'S BEDROOM
+      //
+      // slateSceneMarksIn joins those into one heading and records the
+      // number — 59 of 65 headings on one real script. Then the model is
+      // sent the RAW text, where they are still two lines, and the prompt
+      // tells it to copy the number from the heading. The heading it sees
+      // has no number in it, so it returns null, and it is right to.
+      //
+      // WHAT THAT COST. With no number from the model, the only thing left
+      // to pair a returned scene with a page heading is its LOCATION TEXT —
+      // and a script that returns to the same rooms gives many scenes the
+      // same location. On that script, 64 scenes carried 40 distinct
+      // location strings between them. The matcher paired 38 of 65 and the
+      // other 27 came back as empty rows: scene 4's kitchen scored a perfect
+      // 1.00 against the right model scene and lost it to scene 59's
+      // kitchen, which the alignment reached first.
+      //
+      // So the fix is not a cleverer matcher and not a changed prompt. It is
+      // to stop hiding from the model the heading we have already worked
+      // out. Fold the number onto the slug, exactly as slateHeadTextAt does
+      // for our own use, and the existing instruction does the rest.
+      //
+      // ONLY THE TEXT THAT GOES OUT. Page counts, eighths and the scene
+      // marks are all measured from the untouched script, so nothing Slate
+      // reports about the page can shift. This changes what the model is
+      // asked, never what we claim the script says.
+      function slateFoldHeadingNumbers(text) {
+        var raw = String(text == null ? '' : text).split(/\r?\n/);
+        var out = [], i = 0;
+        while (i < raw.length) {
+          var nb = slateNextNonBlank(raw, i + 1);
+          var lone = nb.text ? slateLoneSceneNumber(raw[i], nb.text) : null;
+          if (lone && nb.index < raw.length
+              && new RegExp('^[ \\t]*' + slateHeadingSrc, 'i').test(nb.text)) {
+            // One heading, on one line, carrying its own number. The blank
+            // lines between the two are dropped with them: they belonged to
+            // a split that is no longer there.
+            out.push(raw[i].replace(/\s+$/, '') + ' ' + nb.text.replace(/^\s+/, ''));
+            i = nb.index + 1;
+            continue;
+          }
+          out.push(raw[i]);
+          i++;
+        }
+        return out.join('\n');
+      }
+
       function slateSceneMarksIn(sectionText) {
         var raw = String(sectionText || '').split(/\r?\n/);
         var headStart = new RegExp('^[ \\t]*' + slateHeadingSrc, 'i');
@@ -7304,7 +7357,8 @@
           // handled before it records what it read. Slicing them out here
           // cut scenes in half and left the recorded headings describing
           // 68 sections while 76 were sent.
-          const chunks = splitScriptForProcessing(script, CHUNK_SIZE);
+          const chunks = splitScriptForProcessing(script, CHUNK_SIZE)
+            .map(slateFoldHeadingNumbers);
           const totalChunks = chunks.length;
 
           // A resume is only safe if the script splits the same way it did
