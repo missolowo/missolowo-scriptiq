@@ -305,7 +305,12 @@ function referencesIn(decl) {
  * Collect `roots` and everything they reach, in source order.
  * Throws naming the symbol if a root is unknown — never returns short.
  */
-function collect(roots) {
+function collect(roots, supplied) {
+  // A name the caller supplies as a global must NOT also be lifted out of
+  // app.html, or the file's own declaration shadows the stand-in and the
+  // code under test quietly mutates app.html's copy instead of the one the
+  // probe is holding. That looks exactly like the function not working.
+  const given = new Set(supplied || []);
   const want = new Set();
   const stack = [];
   for (const r of [].concat(roots)) {
@@ -335,7 +340,7 @@ function collect(roots) {
     }
     want.add(name);
     for (const dep of referencesIn(decl)) {
-      if (!want.has(dep)) stack.push(dep);
+      if (!want.has(dep) && !given.has(dep)) stack.push(dep);
     }
   }
   collect.lastSkipped = skipped;
@@ -352,7 +357,8 @@ function collect(roots) {
 function sandbox(roots, opts) {
   // A string second argument is extra source, which is how this started.
   const o = typeof opts === 'string' ? { extra: opts } : (opts || {});
-  const list = collect(roots);
+  const globalNamesEarly = Object.keys(o.globals || {});
+  const list = collect(roots, globalNamesEarly);
   const src = list.map(d => d.src).join('\n\n')
             + (o.extra ? '\n\n' + o.extra : '');
   const names = list.map(d => d.name);
@@ -360,7 +366,7 @@ function sandbox(roots, opts) {
   // whatever stand-ins it wants to watch; anything not handed in stays
   // genuinely absent, so a function quietly depending on the real browser
   // still fails loudly rather than appearing to work.
-  const globalNames = Object.keys(o.globals || {});
+  const globalNames = globalNamesEarly;
   const globalValues = globalNames.map(k => o.globals[k]);
   let made;
   try {

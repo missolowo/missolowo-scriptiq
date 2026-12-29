@@ -24,6 +24,7 @@ const PROBES = [
   'fold-heading-probe', // give the model the heading we already read
   'nav-targets-probe',  // every item in the rail leads somewhere
   'extract-probe',      // the sandbox builder, held to account on the real file
+  'details-sync-probe', // production details follow the filmmaker, not the browser
   'separator-probe', // a dash with a space on only one side
   'title-probe', // the title, read off the front matter
   'cast-lookalike-probe', // names that are nearly, but not quite, the same name

@@ -58,7 +58,7 @@ exports.handler = async function (event) {
     if (!payload || typeof payload !== 'object') {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'No payload provided' }) };
     }
-    if (['breakdown', 'schedule', 'callsheet'].indexOf(kind) < 0) {
+    if (['breakdown', 'schedule', 'callsheet', 'details'].indexOf(kind) < 0) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'Unknown save kind: ' + kind }) };
     }
 
@@ -290,6 +290,29 @@ exports.handler = async function (event) {
       if (!result.error) {
         await supabase.from('productions').update({ updated_at: now }).eq('production_id', production_id);
       }
+    }
+
+    // ── DETAILS — what only a human knows ──
+    //
+    // Locations, weather, crew, parking, catering, the hospital, what was
+    // agreed with each actor, and the call times an AD changed by hand.
+    // None of it can be read off a screenplay, and until now none of it
+    // left the browser it was typed in: a filmmaker who opened the same
+    // production on their phone found every field blank.
+    //
+    // A column on productions rather than a table of its own — the row
+    // already exists, already carries user_id, and is already covered by
+    // the ownership check above.
+    //
+    // Last write wins. Two devices editing one production at the same
+    // moment, the later save stands. Said plainly rather than hidden
+    // behind merge logic nobody asked for.
+    if (kind === 'details') {
+      result = await supabase
+        .from('productions')
+        .update({ details: payload, updated_at: now })
+        .eq('production_id', production_id)
+        .eq('user_id', user.id);
     }
 
     if (result && result.error) {

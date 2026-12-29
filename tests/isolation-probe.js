@@ -24,13 +24,10 @@ function block(needle) {
   return APP.slice(s, end);
 }
 
-const src = [
-  block('function slateDetailsKey'),
-  block('function slateDefaultProductionDetails'),
-  'var slateProductionDetails = slateDefaultProductionDetails();',
-  block('function loadProductionDetails'),
-  block('function saveProductionDetails')
-].join('\n');
+// The sandbox builds itself — see tests/extract.js. This list threw the
+// moment the details write started going through slatePersistDetails, and a
+// probe that throws takes all of its assertions with it.
+const { sandbox: buildSandbox } = require('./extract.js');
 
 function harness() {
   const store = new Map();
@@ -45,11 +42,27 @@ function harness() {
     getElementById: id => (id === 'pdSaveStatus' ? { textContent: '' }
                                                  : { value: fields[id] == null ? '' : fields[id] })
   };
-  const build = new Function('localStorage', 'window', 'document', 'setTimeout',
-    src + '; return { key: slateDetailsKey, defaults: slateDefaultProductionDetails,'
-        + ' load: loadProductionDetails, save: saveProductionDetails,'
-        + ' get pd() { return slateProductionDetails; } };');
-  const api = build(localStorage, win, document, () => {});
+  // slateProductionDetails is the object under test here, so this probe
+  // supplies its own rather than letting app.html's declaration come along:
+  // a fresh one per harness is what keeps one film's crew out of another's
+  // call sheet, which is the whole subject of this file.
+  const pd = {};
+  const built = buildSandbox(
+    ['slateDetailsKey', 'slateDefaultProductionDetails',
+     'loadProductionDetails', 'saveProductionDetails'],
+    { globals: { localStorage, window: win, document, setTimeout: () => {},
+                 slateProductionDetails: pd } });
+  // Seeded after building, because the defaults come out of the sandbox.
+  // The code under test only ever mutates this object in place, never
+  // reassigns it, so the probe keeps a live view of what it did.
+  Object.assign(pd, built.slateDefaultProductionDetails());
+  const api = {
+    key: built.slateDetailsKey,
+    defaults: built.slateDefaultProductionDetails,
+    load: built.loadProductionDetails,
+    save: built.saveProductionDetails,
+    get pd() { return pd; }
+  };
   return { api, win, fields, store };
 }
 

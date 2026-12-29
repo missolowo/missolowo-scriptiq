@@ -7013,6 +7013,62 @@
         return { saved: false, error: lastError };
       }
 
+      // ── Production details, uploaded ──
+      //
+      // Everything an AD types by hand — locations, weather, crew, parking,
+      // catering, the hospital, what was agreed with each actor, the call
+      // times changed at eleven at night — used to live in localStorage
+      // alone. It never left the browser it was typed in, so opening the
+      // same production on a phone showed every field blank.
+      //
+      // The local write stays FIRST and stays synchronous: that is what
+      // makes an edit survive a closed tab, and no network call can promise
+      // the same. This only adds the upload behind it.
+      //
+      // Debounced, because a filmmaker typing a hospital address should not
+      // be one request per keystroke. The pending record is kept by
+      // production, so switching productions mid-type cannot post one
+      // film's details onto another.
+      var slateDetailsTimer = null;
+      var slateDetailsPending = null;
+
+      function slateDetailsDirtyKey(id) {
+        return 'slate_production_details:' + id + ':dirty';
+      }
+
+      function slateSaveDetails(productionId, details, immediate) {
+        if (!productionId || productionId === 'unsaved') return;
+        slateDetailsPending = { id: productionId, details: details };
+        if (slateDetailsTimer) clearTimeout(slateDetailsTimer);
+        slateDetailsTimer = setTimeout(flush, immediate ? 0 : 1200);
+
+        async function flush() {
+          slateDetailsTimer = null;
+          var job = slateDetailsPending;
+          slateDetailsPending = null;
+          if (!job) return;
+          try {
+            var ok = await slateSave('details', {
+              kind: 'details',
+              production_id: job.id,
+              payload: job.details
+            }, { quiet: true });
+            // Only once the server has it does the local copy stop being
+            // the newer one. Until then it is marked dirty, and opening
+            // this production anywhere keeps the local copy rather than
+            // letting an older server copy overwrite an edit that never
+            // got through.
+            if (ok !== false) {
+              try { localStorage.removeItem(slateDetailsDirtyKey(job.id)); } catch (e) {}
+            }
+          } catch (e) {
+            // Left dirty on purpose. Nothing is lost; the next edit, or
+            // the next time this production is opened, sends it again.
+          }
+        }
+      }
+      window.slateSaveDetails = slateSaveDetails;
+
       // Pending saves, so a retry can send exactly what failed.
       var slatePendingSaves = {};
 
@@ -8054,6 +8110,23 @@
       function slateDetailsKey() {
         return 'slate_production_details:' + (window.slateProductionId || 'unsaved');
       }
+      // ── One way details are written ──
+      //
+      // Local first and synchronous, because that is what survives a closed
+      // tab; the upload follows, debounced. Both write sites go through
+      // here so neither can be given a server copy and the other not.
+      function slatePersistDetails(pd) {
+        var id = window.slateProductionId || 'unsaved';
+        try { localStorage.setItem(slateDetailsKey(), JSON.stringify(pd)); } catch (e) {}
+        if (id === 'unsaved') return;   // nothing on the server to write to yet
+        // Marked dirty until the server confirms. See slateSaveDetails.
+        try { localStorage.setItem('slate_production_details:' + id + ':dirty', '1'); } catch (e) {}
+        if (typeof window.slateSaveDetails === 'function') {
+          window.slateSaveDetails(id, pd);
+        }
+      }
+      window.slatePersistDetails = slatePersistDetails;
+
       // A factory, not a shared literal — a new production needs its own
       // copy, and handing out references to one object is how the arrays
       // below would end up shared between films.
@@ -8853,7 +8926,7 @@
         if (v) rec[field] = v; else delete rec[field];
         if (rec.call_time || rec.on_set) pd.cast_call_overrides[key] = rec;
         else delete pd.cast_call_overrides[key];
-        try { localStorage.setItem(slateDetailsKey(), JSON.stringify(pd)); } catch (e) {}
+        slatePersistDetails(pd);
       }
 
       function renderWorkspaceCallsheet(cs) {
@@ -11292,7 +11365,7 @@
       // ── PRODUCTION DETAILS — operational data the AI cannot know ──
       // Saves to slateProductionDetails (read by the Call Sheet export) and
       // persists locally. V3's Production Profile binds to this same object.
-      function loadProductionDetails() {
+      function loadProductionDetails(serverDetails) {
         // Reset to defaults BEFORE loading. Overlaying one production's
         // record onto another's leftovers is the whole bug: a field the
         // new production never filled in would quietly keep the old
@@ -11303,13 +11376,40 @@
           delete slateProductionDetails[k];
         });
         Object.keys(fresh).forEach(function (k) { slateProductionDetails[k] = fresh[k]; });
+        // ── Which copy wins ──
+        //
+        // The server's, normally: it is the shared one, and it is why these
+        // details follow the filmmaker to a second device at all.
+        //
+        // Except when this browser's copy was never successfully uploaded.
+        // An AD who adjusts six call times on a bad connection has the only
+        // copy that exists, and taking the server's older one would delete
+        // their evening's work. So a dirty local copy wins and is sent
+        // again straight away.
+        var id = window.slateProductionId || 'unsaved';
+        var dirty = false;
+        try { dirty = localStorage.getItem('slate_production_details:' + id + ':dirty') === '1'; }
+        catch (e) {}
+
+        var local = null;
         try {
           var saved = localStorage.getItem(slateDetailsKey());
-          if (saved) {
-            var p = JSON.parse(saved);
-            Object.keys(p).forEach(function(k) { slateProductionDetails[k] = p[k]; });
-          }
+          if (saved) local = JSON.parse(saved);
         } catch (e) {}
+
+        var chosen = (serverDetails && !dirty) ? serverDetails : (local || serverDetails);
+        if (chosen && typeof chosen === 'object') {
+          Object.keys(chosen).forEach(function (k) { slateProductionDetails[k] = chosen[k]; });
+        }
+
+        if (serverDetails && !dirty) {
+          // Mirror it down, so this browser is not left a version behind.
+          try { localStorage.setItem(slateDetailsKey(), JSON.stringify(slateProductionDetails)); }
+          catch (e) {}
+        } else if (dirty && id !== 'unsaved' && typeof window.slateSaveDetails === 'function') {
+          // The upload that never landed, sent again now.
+          window.slateSaveDetails(id, slateProductionDetails, true);
+        }
       }
       // Called by openProduction once the production it is opening is the
       // current one, so the call sheet cannot read the last film's
@@ -11381,7 +11481,7 @@
         }
         var notes = g('pdSafety');
         if (notes) pd.safety_notes = notes.split('\n').filter(Boolean);
-        try { localStorage.setItem(slateDetailsKey(), JSON.stringify(pd)); } catch (e) {}
+        slatePersistDetails(pd);
         var status = document.getElementById('pdSaveStatus');
         if (status) {
           status.textContent = 'Saved — these details will appear on your call sheet.';
@@ -12760,7 +12860,9 @@
           // schedule switch while the crew, hotels and emergency
           // contacts stay behind from whatever was open before.
           if (typeof window.slateLoadProductionDetails === 'function') {
-            window.slateLoadProductionDetails();
+            // The server's copy, so the crew, hotels, hospital and agreed
+            // cast days come back on a device that never typed them.
+            window.slateLoadProductionDetails(data.details || null);
           }
 
           // Hand the restored data to the workspace scope, which owns
