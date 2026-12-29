@@ -17,6 +17,10 @@
 // real screenplays had already gone out with the wrong title on the cover —
 // one with a credit line, one with this watermark — and neither was a case
 // any test could have caught. It is a function now.
+// The film titles below are INVENTED. The watermark line is the real one —
+// it is a product's boilerplate, not anybody's work — but the titles it sat
+// above belong to a paying customer's unreleased films, and this repository
+// is public.
 const fs = require('fs');
 const __p = require('path');
 const APP = fs.readFileSync(__p.join(__dirname, '..', 'app.html'), 'utf8');
@@ -47,10 +51,10 @@ console.log('\nA trial watermark is not the title');
   // The real page, in the real order: the stamp sits ABOVE the title.
   const fadeIn = [
     '(Printed with the demonstration version of Fade In)', '',
-    'THE WEEKEND WE LIE', '', 'Written by', '', 'A Filmmaker', '', '18/11/2026'
+    'THE HARMATTAN YEARS', '', 'Written by', '', 'A Filmmaker', '', '18/11/2026'
   ];
   ok('the stamp is skipped and the real title found',
-     titleOf(fadeIn) === 'THE WEEKEND WE LIE', JSON.stringify(titleOf(fadeIn)));
+     titleOf(fadeIn) === 'THE HARMATTAN YEARS', JSON.stringify(titleOf(fadeIn)));
 
   ok('without the brackets too',
      env.notTitle('Printed with the demonstration version of Fade In'));
@@ -81,32 +85,32 @@ console.log('\nThe credit trap that cost a real cover');
   ok('the name under STORY BY is not the title',
      titleOf(['STORY BY', 'OLALEKAN AFEEZ (OLAFEEZ)', '', 'IRIRI']) === 'IRIRI');
   ok('  ...nor under a bare "by"',
-     titleOf(['by', 'A Writer', '', 'SWEET MELODY']) === 'SWEET MELODY');
+     titleOf(['by', 'A Writer', '', 'RIVER AND STONE']) === 'RIVER AND STONE');
   ok('  ...and only ONE line is skipped after the label',
      titleOf(['WRITTEN BY', 'A Writer', 'THE REAL TITLE']) === 'THE REAL TITLE');
 }
 
 console.log('\nEverything else the front matter throws at it');
 {
-  ok('a date is not a title', titleOf(['18/11/2026', 'SWEET MELODY']) === 'SWEET MELODY');
-  ok('a page number is not', titleOf(['Page 1', 'SWEET MELODY']) === 'SWEET MELODY');
-  ok('an email is not', titleOf(['writer@example.com', 'SWEET MELODY']) === 'SWEET MELODY');
-  ok('a phone number is not', titleOf(['+234 801 234 5678', 'SWEET MELODY']) === 'SWEET MELODY');
-  ok('FADE IN is not', titleOf(['FADE IN:', 'SWEET MELODY']) === 'SWEET MELODY');
-  ok('a draft marker is not', titleOf(['Second Draft', 'SWEET MELODY']) === 'SWEET MELODY');
+  ok('a date is not a title', titleOf(['18/11/2026', 'RIVER AND STONE']) === 'RIVER AND STONE');
+  ok('a page number is not', titleOf(['Page 1', 'RIVER AND STONE']) === 'RIVER AND STONE');
+  ok('an email is not', titleOf(['writer@example.com', 'RIVER AND STONE']) === 'RIVER AND STONE');
+  ok('a phone number is not', titleOf(['+234 801 234 5678', 'RIVER AND STONE']) === 'RIVER AND STONE');
+  ok('FADE IN is not', titleOf(['FADE IN:', 'RIVER AND STONE']) === 'RIVER AND STONE');
+  ok('a draft marker is not', titleOf(['Second Draft', 'RIVER AND STONE']) === 'RIVER AND STONE');
   ok('  ...nor "Final Draft", which is also a product name',
-     titleOf(['Final Draft', 'SWEET MELODY']) === 'SWEET MELODY');
+     titleOf(['Final Draft', 'RIVER AND STONE']) === 'RIVER AND STONE');
   ok('  ...nor a revision colour, which tells a crew which pages they hold',
-     titleOf(['Pink Revision', 'SWEET MELODY']) === 'SWEET MELODY');
+     titleOf(['Pink Revision', 'RIVER AND STONE']) === 'RIVER AND STONE');
   ok('  ...nor "Shooting Draft"',
-     titleOf(['Shooting Draft', 'SWEET MELODY']) === 'SWEET MELODY');
+     titleOf(['Shooting Draft', 'RIVER AND STONE']) === 'RIVER AND STONE');
   ok('  ...but a film called "The Final Draft" is still a title',
      titleOf(['The Final Draft']) === 'The Final Draft');
-  ok('a copyright line is not', titleOf(['© 2026 A Filmmaker', 'SWEET MELODY']) === 'SWEET MELODY');
+  ok('a copyright line is not', titleOf(['© 2026 A Filmmaker', 'RIVER AND STONE']) === 'RIVER AND STONE');
   ok('a "Title:" prefix is stripped off',
-     titleOf(['Title: Sweet Melody']) === 'Sweet Melody');
+     titleOf(['Title: River And Stone']) === 'River And Stone');
   ok('runs of whitespace inside a title are collapsed',
-     titleOf(['THE    WEEKEND     WE LIE']) === 'THE WEEKEND WE LIE');
+     titleOf(['THE    HARMATTAN     YEARS']) === 'THE HARMATTAN YEARS');
 }
 
 console.log('\nAnd it says so plainly when there is no title');
