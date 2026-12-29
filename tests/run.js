@@ -21,6 +21,7 @@ const PROBES = [
   'merge-probe',       // the merge actually run: are the derived lists right
   'numbering-probe',   // what the # means, and whether we say so
   'cast-probe',        // who is one person, who is two, who is not a person
+  'separator-probe', // a dash with a space on only one side
   'title-probe', // the title, read off the front matter
   'cast-lookalike-probe', // names that are nearly, but not quite, the same name
   'location-merge-probe', // one room, named either way round

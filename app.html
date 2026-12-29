@@ -5983,7 +5983,31 @@
         // reads like one. "INT. MAMA BOLA HOUSE - KITCHEN" has no time, and
         // calling "KITCHEN" the time would put it in the wrong column.
         var tod = '';
-        var parts = line.split(/\s[—–-]\s|\s{2,}/);
+        // ── A dash does not always have a space on both sides ──
+        //
+        // This required whitespace EITHER SIDE of the dash, so a real
+        // heading on a paying filmmaker's script, "Resort/Bedroom– Night 6",
+        // was not split at all. The whole tail stayed in the location, which
+        // then read as a place with a time of day and a story day inside it
+        // — and the location report carried it as somewhere a unit could be
+        // sent.
+        //
+        // Whitespace on ONE side is now enough, and that is the whole guard:
+        // a hyphen inside a word has whitespace on neither side, so
+        // DRIVE-IN, T-JUNCTION and MOTHER-IN-LAW'S HOUSE are untouched. Only
+        // a dash that someone typed as a separator and spaced carelessly is
+        // treated as one.
+        //
+        // The number stays with the time of day, exactly as written: "Night
+        // 6" is what the script says, and deciding that 6 means story day 6
+        // would be a guess. The filmmaker reads their own words back.
+        //
+        // The \s{2,} alternative is dead and has been since before this
+        // change: `line` has already had every run of whitespace collapsed to
+        // a single space a few lines above, so a run of two or more can never
+        // reach here. Kept rather than removed because removing it is a
+        // behaviour-free edit to a locked module, but do not rely on it.
+        var parts = line.split(/\s[—–-]\s*|[—–-]\s|\s{2,}/);
         if (parts.length > 1) {
           var tail = parts[parts.length - 1].trim();
           if (/^(?:LATE |EARLY |CONTINUOUS|MOMENTS |SAME |LATER)?\s*(DAY|DAYLIGHT|NIGHT|DAWN|DUSK|SUNSET|SUNDOWN|SUNRISE|MORNING|EVENING|AFTERNOON|CONTINUOUS|LATER|SAME|MOMENTS LATER|MONTHS PASSING|ONE YEAR PASSING)\b/i.test(tail)
