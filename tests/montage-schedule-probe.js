@@ -50,18 +50,12 @@ function block(src, needle) {
 
 // The real enrichment, with its real dependencies. A stub here would test
 // nothing: the whole point is that slateParseHeading reads a beat line.
-const enrich = new Function(
-  block(APP, 'function slateTitleCase') + '\n'
-  + block(APP, 'function slateKey') + '\n'
-  + block(APP, 'function slateSplitWorthIt') + '\n'
-  + ['var SLATE_HEAD =', 'var SLATE_NUM  =', 'var SLATE_SEQUENCE'].map(function (n) {
-      const i = APP.indexOf(n); return APP.slice(i, APP.indexOf(';', i) + 1);
-    }).join('\n') + '\n'
-  + block(APP, 'function slateOpeningWord') + '\n'
-  + block(APP, 'function slateParseHeading') + '\n'
-  + block(APP, 'function slateReadSlashHeading') + '\n'
-  + block(APP, 'function slateBreakdownForSchedule') + '\n'
-  + '; return slateBreakdownForSchedule;')();
+// The enricher's helpers come from app.html, and tests/extract.js follows
+// what it actually references rather than this probe listing them. The
+// share-eighths sandbox further down still reads netlify/functions/
+// schedule.js by hand, because the extractor reads app.html only.
+const { sandbox } = require('./extract.js');
+const enrich = sandbox('slateBreakdownForSchedule').slateBreakdownForSchedule;
 
 // ══════════════════════════════════════════════════
 console.log('\nA beat line is read into a real place');

@@ -54,29 +54,28 @@ function line(needle) {
   return APP.slice(s, end + 1);
 }
 
-const SRC = [
-  block('function slateKey'),
-  block('function slateCastKey'),
-  line('var SLATE_GROUP_CAST'),
-  // slateCastReview now also reports names that are NEARLY the same name,
-  // so its new readers have to come into the sandbox with it. Leaving them
-  // out does not fail an assertion — it throws, and a probe that throws
-  // takes all of its assertions with it, so the suite total drops silently
-  // while reporting a single failure. That has now happened three times in
-  // one week to three different probes.
-  line('var SLATE_HONORIFIC_RE'),
-  line('var SLATE_ROLE_SYNONYMS'),
-  block('function slateWithinOneEdit'),
-  block('function slateNamesLookAlike'),
-  block('function slateScenesPhrase'),
-  block('function slateCastReview'),
-  // The review note now also names a cast member who appears in the
-  // background of the same scene, so the sandbox needs that reader too.
-  block('function slateCastInBackground'),
-  block('function slateCastReviewHtml')
-].join('\n');
-const api = new Function(SRC +
-  '; return { key: slateKey, castKey: slateCastKey, review: slateCastReview, html: slateCastReviewHtml, inBackground: slateCastInBackground };')();
+// ── The sandbox builds itself ──
+//
+// This list used to be written out by hand: every helper the cast reader
+// touches, named one at a time. Miss one and the sandbox threw at call time,
+// and a probe that throws takes ALL of its assertions with it — the runner
+// reports one failing probe while the suite total quietly drops. That
+// happened to this probe once this week and to three others besides.
+//
+// Now the roots are named and tests/extract.js works out the rest, reading
+// app.html and following what each function actually references.
+const { sandbox } = require('./extract.js');
+const built = sandbox([
+  'slateKey', 'slateCastKey', 'slateCastReview',
+  'slateCastReviewHtml', 'slateCastInBackground'
+]);
+const api = {
+  key: built.slateKey,
+  castKey: built.slateCastKey,
+  review: built.slateCastReview,
+  html: built.slateCastReviewHtml,
+  inBackground: built.slateCastInBackground
+};
 
 const same = (a, b) => api.castKey(a) === api.castKey(b);
 const ch = (character, total) => ({ character: character, total: total, scenes: [] });

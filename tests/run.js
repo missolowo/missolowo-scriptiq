@@ -23,6 +23,7 @@ const PROBES = [
   'cast-probe',        // who is one person, who is two, who is not a person
   'fold-heading-probe', // give the model the heading we already read
   'nav-targets-probe',  // every item in the rail leads somewhere
+  'extract-probe',      // the sandbox builder, held to account on the real file
   'separator-probe', // a dash with a space on only one side
   'title-probe', // the title, read off the front matter
   'cast-lookalike-probe', // names that are nearly, but not quite, the same name
@@ -66,6 +67,24 @@ const PROBES = [
   'subscribe-run'      // that hook, actually run against a failing provider
 ];
 
+// ── A probe may never quietly shrink ──
+//
+// A probe that throws takes ALL of its assertions with it. The runner says
+// one probe failed; the suite total drops by forty and nobody is told. That
+// happened four times in one week — merge-probe, montage-schedule-probe,
+// cast-probe, splitter-probe — and each was caught only because somebody
+// noticed the total had moved since the last run.
+//
+// tests/extract.js removed the usual cause. This removes the silence, for
+// every cause: deletions, a probe that stops running, a sandbox that throws.
+// Counts only ever go up by themselves — adding assertions rewrites the
+// baseline with no ceremony. Taking any away has to be deliberate, which is
+// the right asymmetry for a file whose whole job is not to lose things.
+const COUNTS = path.join(HERE, 'counts.json');
+let baseline = {};
+try { baseline = JSON.parse(fs.readFileSync(COUNTS, 'utf8')); } catch (e) {}
+const shrunk = [];
+
 let total = 0, failed = 0, broken = [];
 
 for (const name of PROBES) {
@@ -80,8 +99,16 @@ for (const name of PROBES) {
     failed += Number(m[2]);
     if (Number(m[2])) broken.push(name);
     console.log(name.padEnd(20) + m[1] + ' passed, ' + m[2] + ' failed');
+    const was = baseline[name];
+    const now = Number(m[1]) + Number(m[2]);
+    if (was != null && now < was) {
+      shrunk.push(name + ': ' + was + ' assertions, now ' + now);
+    }
+    baseline[name] = Math.max(was || 0, now);
   } else {
     failed++; broken.push(name);
+    // A probe that will not run has lost every assertion it had.
+    if (baseline[name]) shrunk.push(name + ': ' + baseline[name] + ' assertions, now 0 — it did not run');
     console.log(name.padEnd(20) + 'ERROR');
     console.log(out.split('\n').filter(Boolean).slice(-4).map(l => '    ' + l).join('\n'));
   }
@@ -90,6 +117,15 @@ for (const name of PROBES) {
 
 console.log('\n' + total + ' assertions passed, ' + failed + ' failed');
 if (broken.length) console.log('failing: ' + broken.join(', '));
+
+if (shrunk.length) {
+  console.log('\nASSERTIONS LOST — a probe is testing less than it used to:');
+  shrunk.forEach(l => console.log('  ' + l));
+  console.log('  If that is deliberate, edit tests/counts.json and say so in the commit.');
+  failed += shrunk.length;
+} else {
+  try { fs.writeFileSync(COUNTS, JSON.stringify(baseline, null, 1) + '\n'); } catch (e) {}
+}
 console.log('\nBrowser checks (need playwright):');
 console.log('  node tests/page-load.js        every page loads');
 console.log('  node tests/resume-browser.js   the resume offer at phone width');

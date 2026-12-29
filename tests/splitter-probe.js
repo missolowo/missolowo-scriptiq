@@ -60,33 +60,28 @@ function stmt(needle) {
   return APP.slice(s, APP.indexOf(';', s) + 1);
 }
 
+// ── The sandbox builds itself ──
+//
+// Thirty-odd names used to be listed here by hand — every constant and every
+// helper the splitter touches. Miss one and the sandbox threw at call time,
+// and a probe that throws takes ALL of its assertions with it: the runner
+// reports one failing probe while the suite total quietly drops by twenty.
+// That happened to this probe this week, when slateIsNotTitle and
+// slateTitleFromFrontMatter were lifted out of the splitter and the list
+// here was not updated with them.
+//
+// Now only the roots are named. tests/extract.js reads app.html and follows
+// what each one actually references.
+const { sandbox } = require('./extract.js');
 const win = {};
-const api = new Function('window', 'console',
-  ['var SLATE_HEAD =', 'var SLATE_NUM  =', 'var SLATE_CONTD_RE', 'var SLATE_SCENE_MARKER',
-   'var SLATE_NUM_ONLY_SRC', 'var slateHeadingSrc', 'var SLATE_SEQUENCE',
-   'var SLATE_ROWS_PER_PAGE', 'var SLATE_CHARS_PER_ROW',
-   'var SLATE_MAX_SCENES_PER_CHUNK', 'var SLATE_RETURN_RE',
-   'var SLATE_BACK_TO_LINE', 'var SLATE_FLASHBACK_HEAD_RE'].map(stmt).join('\n') + '\n'
-  + ['function slateCleanSceneNumber', 'function slateLoneSceneNumber',
-     'function slateNextNonBlank', 'function slateMarginNumberedHeading',
-     'function slateNumberedSequenceHeading', 'function slateHeadTextAt',
-     'function slateMontageBeat', 'function slateEndsSequence',
-     'function slateSceneTypeFrom', 'function slateReturnInHeading',
-     'function slateTransitionPlace', 'function slateFlashbackInHeading',
-     'function slateTypeForHeading',
-     'function slateRowsIn',
-     'function slateEighthsFromRows', 'function slateSceneNumbersIn',
-     // slateIsNotTitle, and the front-matter title scan that calls it —
-     // lifted out of the splitter on 29 Dec so it could be tested on its
-     // own. The splitter still calls it, so the sandbox needs both.
-     'function slateIsNotTitle', 'function slateTitleFromFrontMatter',
-     'function slateSceneMarksIn',
-     'function slateRecordNumbers', 'function slateSplitOversize',
-     'function splitScriptForProcessing', 'function splitBySize'].map(block).join('\n')
-  + '; return { split: splitScriptForProcessing, oversize: slateSplitOversize,'
-  + ' headRe: new RegExp("^[ \\t]*(?:" + slateHeadingSrc + ")", "i"),'
-  + ' maxScenes: SLATE_MAX_SCENES_PER_CHUNK };')(
-  win, { warn() {}, error() {}, log() {} });
+const api = sandbox(
+  ['splitScriptForProcessing', 'slateSplitOversize',
+   'slateHeadingSrc', 'SLATE_MAX_SCENES_PER_CHUNK'],
+  { globals: { window: win, console: { warn() {}, error() {}, log() {} } } });
+api.split = api.splitScriptForProcessing;
+api.oversize = api.slateSplitOversize;
+api.headRe = new RegExp('^[ \\t]*(?:' + api.slateHeadingSrc + ')', 'i');
+api.maxScenes = api.SLATE_MAX_SCENES_PER_CHUNK;
 
 const { split, oversize, headRe, maxScenes } = api;
 const startsWithHeading = (s) => headRe.test(String(s || '').trim());
