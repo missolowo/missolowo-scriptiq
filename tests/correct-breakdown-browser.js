@@ -413,7 +413,7 @@ const correct = (sceneIndex, field, value) => `
       return { out: out, overflow: doc.scrollWidth - doc.clientWidth };
     })()`);
 
-    ok('there is something to correct on a phone at all', taps.out.length === 9,
+    ok('there is something to correct on a phone at all', taps.out.length === 12,
        'found ' + taps.out.length + ' editable marks');
 
     const small = taps.out.filter(t => t.w < 44 || t.h < 44);

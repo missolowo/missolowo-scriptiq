@@ -856,6 +856,14 @@
        Yoruba tells Slate what it is reading, not a decoration. */
     .lang-summary-toggle { padding: 14px 10px; }
 
+    /* A character name in Report 2 sits in a 13px row with 10px of padding,
+       which is a tighter box than a scene heading: the same 14px expansion
+       reaches only 40. Growing the expansion instead would have the mark
+       reach into the row above, where the next name is. Padding the mark
+       itself opens the row as well, so the neighbours move apart by exactly
+       as much as the target grows. */
+    .slate-ed[data-ed-cast] { display: inline-block; padding-block: 5px; }
+
     /* Left alone on purpose: the call-time and shoot-day fields come out
        36-40px tall, and they are wide, typed into rather than aimed at, and
        well spaced. Growing them would push the call sheet's own rows out of
@@ -7496,6 +7504,11 @@
           input.size = Math.max(8, Math.min(40, (input.value.length || 8) + 2));
           var field = span.getAttribute('data-ed-field');
           var idx = span.getAttribute('data-ed-scene');
+          // A character mark carries a cast number rather than a scene
+          // index, and goes somewhere else entirely: renaming a character
+          // has to reach every scene they are in and may merge two rows of
+          // Report 2 into one.
+          var castNo = span.getAttribute('data-ed-cast');
           span.dataset.edLive = '1';
           span.replaceWith(input);
           input.focus();
@@ -7505,7 +7518,9 @@
           function finish(keep) {
             if (done) return;
             done = true;
-            var changed = keep && slateCommitEdit(idx, field, input.value);
+            var changed = keep && (castNo !== null
+              ? slateRenameCharacter(castNo, input.value)
+              : slateCommitEdit(idx, field, input.value));
             if (changed) {
               // Everything derived redraws: the locations report collapses
               // two spellings into one, the character report follows, and
@@ -7526,6 +7541,128 @@
         });
       }
 
+      // ── Renaming a character, which is not a field edit ──
+      //
+      // The model splits one person into two — GATEMAN and GATE MAN — or
+      // misspells a name. slateCastKey already folds case, spacing,
+      // punctuation and VOICE suffixes, so the pairs that survive to reach a
+      // filmmaker are exactly the ones it cannot fold. The lookalike
+      // advisory flags them and deliberately does nothing: one missed
+      // warning costs less than one false accusation. Until now the only fix
+      // was a new breakdown, at a credit.
+      //
+      // THE INVARIANT THAT GOVERNS ALL OF THIS
+      //
+      // callsheet.js and the stripboard take the name out of a SCENE'S cast
+      // array and look it up in character_breakdown by key, to get the cast
+      // number. Touch one side and not the other and the join does not fail
+      // loudly — the actor simply appears on the call sheet with no number,
+      // on the one document where that number is how an AD calls the right
+      // person. So a rename has to land on both sides in the same breath.
+      //
+      // TWO OPERATIONS, AND THE SECOND IS THE ONE PEOPLE NEED
+      //
+      // A rename onto a name nobody else holds is a rename. A rename onto an
+      // existing character is a MERGE, and it is the common case: clicking
+      // "GATE MAN" and typing "GATEMAN" is the natural gesture, and refusing
+      // it would leave this useless for the thing it exists to do.
+      //
+      // The merge keeps the surviving character's own number and leaves a
+      // GAP: 1, 2, 4. That is deliberate. A cast number is an identifier a
+      // crew has already written on a call sheet, not a position in a list,
+      // and renumbering the cast mid-production is far worse than a gap —
+      // the same reasoning that stops Report 2 being rebuilt when somebody
+      // numbers a scene.
+      //
+      // Which row survives: the lower cast_number, which by the ordering in
+      // mergeBreakdownChunks is the one in more scenes. The thirteen-scene
+      // GATEMAN absorbs the one-scene GATE MAN, not the reverse.
+      function slateRenameCharacter(castNumber, nextName) {
+        if (!slateBreakdown || !Array.isArray(slateBreakdown.character_breakdown)) return false;
+        var rows = slateBreakdown.character_breakdown;
+
+        var row = rows.filter(function (c) {
+          return c && Number(c.cast_number) === Number(castNumber);
+        })[0];
+        if (!row) return false;
+
+        var next = String(nextName == null ? '' : nextName).replace(/\s+/g, ' ').trim();
+        // A character emptied is not a correction. Every scene they are in
+        // would lose a name the call sheet still needs.
+        if (!next) return false;
+
+        var wasName = String(row.character || '');
+        var wasKey = slateCastKey(wasName);
+        var nextKey = slateCastKey(next);
+        if (!nextKey) return false;
+        // Keys equal means the spelling changed but nothing joins
+        // differently — still worth doing, since the spelling is what prints.
+        if (wasKey === nextKey && next === wasName) return false;
+
+        var target = rows.filter(function (c) {
+          return c && c !== row && slateCastKey(c.character) === nextKey;
+        })[0];
+
+        // Rewrite the name wherever a scene carries it, and drop a duplicate
+        // if the merge has just put the same person on a scene twice.
+        function rewriteScenes(fromKey, toName) {
+          (slateBreakdown.scenes || []).forEach(function (s) {
+            if (!s || !Array.isArray(s.cast)) return;
+            var out = [], seen = {};
+            s.cast.forEach(function (n) {
+              var k = slateCastKey(n);
+              var name = (k === fromKey) ? toName : n;
+              var nk = slateCastKey(name);
+              if (nk && seen[nk]) return;
+              if (nk) seen[nk] = true;
+              out.push(name);
+            });
+            s.cast = out;
+          });
+        }
+
+        if (!target) {
+          row.character = next;
+          rewriteScenes(wasKey, next);
+        } else {
+          // Merge. The survivor is the lower number; the other row goes.
+          var survivor = Number(target.cast_number) <= Number(row.cast_number) ? target : row;
+          var absorbed = survivor === target ? row : target;
+
+          var scenes = (survivor.scenes || []).slice();
+          (absorbed.scenes || []).forEach(function (l) {
+            if (scenes.indexOf(l) < 0) scenes.push(l);
+          });
+          // Back into the order the breakdown lists scenes in, so Report 2
+          // does not read as though the absorbed scenes were appended.
+          var order = {};
+          (slateBreakdown.scenes || []).forEach(function (s, i) {
+            order[String(s && (s.scene_label || s.scene_number))] = i;
+          });
+          scenes.sort(function (a, b) {
+            var ai = order[String(a)], bi = order[String(b)];
+            if (ai === undefined || bi === undefined) return 0;
+            return ai - bi;
+          });
+
+          survivor.character = survivor === target ? target.character : next;
+          survivor.scenes = scenes;
+          survivor.total = scenes.length;
+
+          rewriteScenes(slateCastKey(absorbed.character), survivor.character);
+          rewriteScenes(wasKey, survivor.character);
+
+          slateBreakdown.character_breakdown = rows.filter(function (c) {
+            return c !== absorbed;
+          });
+        }
+
+        slateBreakdown.slate_edited_at = new Date().toISOString();
+        slateEditCount++;
+        slatePersistBreakdownEdit();
+        return true;
+      }
+
       // ── A value a filmmaker can correct ──
       //
       // Slate gets things wrong, and until now the only way to fix one was
@@ -7537,6 +7674,21 @@
       // say what can be changed without being poked. It stays a dashed
       // underline rather than a box because ninety scenes of input boxes
       // would read as a form, and this is a document.
+      // The same mark, keyed by cast number instead of scene index: a
+      // character is not on one scene, it is on a row of Report 2. The cast
+      // number is the right handle because it is the one thing about a
+      // character that an edit must never change.
+      function slateEdCast(c) {
+        if (!c || c.cast_number === undefined || c.cast_number === null) {
+          return slateEscapeHtml(String(c && c.character || ''));
+        }
+        var value = String(c.character == null ? '' : c.character);
+        return '<span class="slate-ed" data-ed-cast="' + Number(c.cast_number) + '"'
+          + ' data-ed-field="character"'
+          + ' data-ed-value="' + slateEscapeHtml(value) + '"'
+          + ' title="Click to correct">' + slateEscapeHtml(value) + '</span>';
+      }
+
       function slateEdSpan(scene, field, shown) {
         if (!scene || scene.scene_index === undefined || scene.scene_index === null) {
           return slateEscapeHtml(shown);
@@ -7720,7 +7872,7 @@
         html += '<div style="background:var(--ink-2,#1B1D22);border:1px solid var(--line-1,#2E323A);border-radius:8px;overflow:hidden">'
           + chars.map(function(c) {
             return '<div style="display:flex;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line-1,#2E323A);font-size:13px">'
-              + '<span style="color:var(--paper,#F4EFE6);font-weight:600"><span style="color:var(--gold,#D4A64A);font-family:var(--font-data);margin-right:10px">' + (c.cast_number || '') + '</span>' + c.character + '</span>'
+              + '<span style="color:var(--paper,#F4EFE6);font-weight:600"><span style="color:var(--gold,#D4A64A);font-family:var(--font-data);margin-right:10px">' + (c.cast_number || '') + '</span>' + slateEdCast(c) + '</span>'
               + '<span style="color:var(--text-2,#B5AFA3)">Scenes: ' + (c.scenes || []).join(', ') + '</span>'
               + '<span style="color:var(--gold,#D4A64A);font-family:monospace">' + (c.total || (c.scenes || []).length) + '</span></div>';
           }).join('') + '</div>';
