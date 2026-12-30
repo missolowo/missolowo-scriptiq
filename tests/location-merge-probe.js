@@ -4,8 +4,8 @@
 // the names below are invented, because that screenplay is her client's and
 // this repository is public:
 //
-//     Ada And Tunde's Guest Room
-//     Tunde And Ada's Guest Room
+//     Temi And Tunde's Guest Room
+//     Tunde And Temi's Guest Room
 //
 // One room. slateLocationKey joined the words in the order written, so those
 // keyed as adaandtundeguestroom and tundeandadaguestroom — two rows
@@ -62,13 +62,13 @@ function apart(a, b) {
 
 console.log('\nTwo people share a room, and either name can come first');
 {
-  same("Ada And Tunde's Guest Room", "Tunde And Ada's Guest Room");
+  same("Temi And Tunde's Guest Room", "Tunde And Temi's Guest Room");
   same('Ada & Tunde Room', 'Tunde & Ada Room');
   // The ampersand nearly escaped: it is stripped as punctuation long before
   // the joining-word rule reads the words, so it has to become "and" first.
   same("Ngozi & Sade's Bedroom", "Sade and Ngozi's Bedroom");
   // Already in that same script, and a genuine pair of spellings for one room.
-  same('Hotel Sip And Paint Room', 'Hotel Paint And Sip Room');
+  same('Hotel Wine And Paint Room', 'Hotel Paint And Wine Room');
 }
 
 console.log('\nAnd it does NOT merge places that merely share words');

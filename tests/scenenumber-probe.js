@@ -184,7 +184,7 @@ console.log('\nAnd the blank-line walk');
 // ══════════════════════════════════════════════════
 // A locked shooting script prints its scene number in BOTH margins, which
 // is what lets us read a heading that contains no interior or exterior word
-// at all. Every line below is a real line from iRANTI RECALL, a 175-page
+// at all. Every line below is a real line from SCRIPT E, a 175-page
 // shooting script whose twelve FLASHBACK, ECU, POV and INTERCUT headings we
 // dropped entirely — their locations and times missing, nothing scheduled.
 //
@@ -201,7 +201,7 @@ console.log('\nA shooting script numbers its scenes in both margins');
   ok('a POV heading too',
      g("62 A BABY'S POV.                        62") === '62');
   ok('a BACK TO heading too',
-     g('15 BACK TO DAVID’S OFFICE                        15') === '15');
+     g('15 BACK TO SEUN’S OFFICE                        15') === '15');
   ok('and a plain slug line is unaffected',
      g('1 EXT. WOODS – SUNDOWN                        1') === '1');
   ok('the heading text comes back without either margin number',
@@ -213,7 +213,7 @@ console.log('\nA shooting script numbers its scenes in both margins');
   // rest of the code with NO number, which is worse than being missed: an
   // unnumbered scene reads as the writer's omission rather than ours.
   ok('an INTERCUT between two interiors keeps its own number',
-     g("7 INTERCUT – INT. DEBBY'S BEDROOM / INT. ADA'S BEDROOM       7") === '7',
+     g("7 INTERCUT – INT. BUNMI'S BEDROOM / INT. TEMI'S BEDROOM       7") === '7',
      'the inner INT. is not the scene number');
 
   ok('an A-scene number works here too',
@@ -253,12 +253,12 @@ console.log('\nA numbered montage or intercut is a scene');
      g('63. MONTAGE — VARIOUS LOCATIONS — MONTHS PASSING') === '63');
   ok('a SERIES OF SHOTS counts', g('15. SERIES OF SHOTS — THE VILLAGE WAKES') === '15');
   ok('an INTERCUT with no full stop after the number counts',
-     g("49      INTERCUT – ADA'S LIVING ROOM / DAVID AND DEBBY'S DINING ROOM") === '49',
-     'this is the one iRANTI heading the margin rule cannot see');
+     g("49      INTERCUT – TEMI'S LIVING ROOM / SEUN AND BUNMI'S DINING ROOM") === '49',
+     'this is the one SCRIPT E heading the margin rule cannot see');
   ok('  ...and a margin number is not left inside the location',
-     api.seq('71 INTERCUT BETWEEN DEBBY AND DOCTOR FASH. UNKNOWN PLACE:    71').text
-       === 'INTERCUT BETWEEN DEBBY AND DOCTOR FASH. UNKNOWN PLACE:',
-     JSON.stringify(api.seq('71 INTERCUT BETWEEN DEBBY AND DOCTOR FASH. UNKNOWN PLACE:    71')));
+     api.seq('71 INTERCUT BETWEEN DEBBY AND DOCTOR ADENIRAN. UNKNOWN PLACE:    71').text
+       === 'INTERCUT BETWEEN DEBBY AND DOCTOR ADENIRAN. UNKNOWN PLACE:',
+     JSON.stringify(api.seq('71 INTERCUT BETWEEN DEBBY AND DOCTOR ADENIRAN. UNKNOWN PLACE:    71')));
 
   // A montage's BEATS are not scenes. They open with a dash, so no reader
   // matches them, and they belong to the numbered scene above — which is
@@ -391,7 +391,7 @@ console.log('\nBoth halves ask the same question');
      copies === 1, copies + ' copies — this is how the drift starts');
 
   // And the same for the margin reader. This one decides whether fifteen of
-  // iRANTI RECALL's scenes exist at all, so one half of the file knowing
+  // SCRIPT E's scenes exist at all, so one half of the file knowing
   // about it and the other not is the worst outcome available: the panel
   // would report 114 scenes while the breakdown ran 99, or the reverse.
   ok('the health panel reads the margins', usesIt(inPanel, 'slateMarginNumberedHeading'));

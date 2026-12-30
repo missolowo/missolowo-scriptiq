@@ -70,7 +70,7 @@ console.log('\nEvery shape the filmmaker confirmed is caught');
   ok('  ...a short name with a letter added', flagged('Femi', 'Femii'));
   ok('  ...but a changed letter is a different person, not a typo',
      !flagged('Femi', 'Kemi'));
-  ok('spaced differently', flagged('Iya Agba', 'Iyaagba'), env.why('Iya Agba', 'Iyaagba'));
+  ok('spaced differently', flagged('Mama Nike', 'Mamanike'), env.why('Mama Nike', 'Mamanike'));
   ok('  ...a number spaced off', flagged('Woman1', 'Woman 1'));
   ok('a different title', flagged('Mrs Adeyemi', 'Miss Adeyemi'), env.why('Mrs Adeyemi', 'Miss Adeyemi'));
   ok('  ...and Mr against Chief', flagged('Mr Okafor', 'Chief Okafor'));
@@ -82,7 +82,7 @@ console.log('\nEvery shape the filmmaker confirmed is caught');
 console.log('\nAnd it says WHICH kind, because the fix differs each time');
 {
   ok('spacing is reported as spacing',
-     env.why('Iya Agba', 'Iyaagba') === 'the same letters, spaced differently');
+     env.why('Mama Nike', 'Mamanike') === 'the same letters, spaced differently');
   ok('a title is reported as a title',
      env.why('Mrs Adeyemi', 'Miss Adeyemi') === 'the same name under a different title');
   ok('a job word is reported as a job word',

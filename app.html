@@ -2172,7 +2172,7 @@
       // and otherwise just concatenate. It ignored the horizontal position
       // completely, which is most of what a screenplay page means.
       //
-      // On iRANTI RECALL, a properly formatted shooting script, that turned
+      // On SCRIPT E, a properly formatted shooting script, that turned
       //
       //     1   EXT. WOODS – SUNDOWN                              1
       //
@@ -2737,7 +2737,7 @@
       // 91-scene script run on 14 December marked every one of its returns
       // as the last part of the slug line instead:
       //
-      //     INT. MYSTICAL TENT BAR - EVENING - BACK TO PRESENT
+      //     INT. MOONLIT TENT BAR - EVENING - BACK TO PRESENT
       //     EXT. ABUJA - DAY - FLASHBACK
       //
       // Nothing read that. The flashback opened at scene 4, no return was
@@ -2957,7 +2957,7 @@
       // of white space, is a scene heading and cannot plausibly be prose.
       //
       // That matters because these headings have no interior or exterior
-      // word in them at all. iRANTI RECALL numbers 114 scenes and twelve of
+      // word in them at all. SCRIPT E numbers 114 scenes and twelve of
       // its headings are FLASHBACK, ECU, POV, BACK TO and INTERCUT lines
       // with no INT or EXT anywhere, so we dropped all twelve — their
       // locations and times missing from the breakdown and nothing
@@ -2966,7 +2966,7 @@
       // INTERCUT between the two rooms") and is how the Turkish and Korean
       // bugs were made. This asks the page instead of guessing at English.
       //
-      // Measured across the five real screenplays: 113 matches in iRANTI
+      // Measured across the five real screenplays: 113 matches in SCRIPT E
       // RECALL, and ZERO in the other four. A script that is not numbered
       // this way never reaches this code, so it cannot be hurt by it.
       //
@@ -2989,7 +2989,7 @@
       //
       //     30A. MONTAGE — A LOVE TAKING ROOT
       //     63.  MONTAGE — VARIOUS LOCATIONS — MONTHS PASSING
-      //     49   INTERCUT – ADA'S LIVING ROOM / DAVID AND DEBBY'S DINING ROOM
+      //     49   INTERCUT – TEMI'S LIVING ROOM / SEUN AND BUNMI'S DINING ROOM
       //
       // These are headings with no interior or exterior word, and a writer
       // who numbers one has told us plainly that it is a scene. We read
@@ -3185,8 +3185,8 @@
           // The number may be folded onto the heading, and in a shooting
           // script it may be an A-scene: "44A INT. KITCHEN - DAY". Allowing
           // the digits but not the letter made every A-scene lose this
-          // tiebreak, which is the one thing separating INT. MAMA BOLA
-          // HOUSE from EXT. MAMA BOLA HOUSE.
+          // tiebreak, which is the one thing separating INT. AUNTY NIKE
+          // HOUSE from EXT. AUNTY NIKE HOUSE.
           var headIsInt = /^[ \t]*(?:\d+[A-Za-z]?)?[.):\s]*INT/i.test(headText);
           var headIsExt = /^[ \t]*(?:\d+[A-Za-z]?)?[.):\s]*EXT/i.test(headText);
           if ((ie.indexOf('INT') === 0 && headIsInt)
@@ -3828,8 +3828,14 @@
         // exactly ONE scene. Slicing turned those four into twelve, of
         // which eight began nowhere near a heading. The run returned 110
         // scenes for 104 headings and 11 scenes with no location at all.
-        // iRANTI, IRIRI, LORI NKAN MI and WHEN LOVE FINDS YOU never run
+        // SCRIPT E, IRIRI, LORI NKAN MI and WHEN LOVE FINDS YOU never run
         // over, and none of them has this problem.
+        //
+        // ("SCRIPT E" is a letter, not a title: the other four screenplays
+        // named across these comments are Elizabeth's own, and that fifth one
+        // belongs to a user. A title is the one piece of a screenplay its
+        // writer has usually not published yet, and this repository is
+        // public. Measurements keep their meaning without it.)
         //
         // A section that is one long scene is already bounded by that
         // scene, and it asks the model for ONE scene's worth of output —
@@ -4240,18 +4246,18 @@
 
       // ── One place, one key ──
       // slateKey is built for people's names and keeps word boundaries, so
-      // "Ìdí Ọ̀ Gán" and "Idi Ogan" stayed apart, as did "Family's Apartment"
-      // and "Family Apartment". Locations need a blunter instrument, because
+      // "Àjà Ọ̀ Dé" and "Aja Ode" stayed apart, as did "Tenant's Flat"
+      // and "Tenant Flat". Locations need a blunter instrument, because
       // the schedule GROUPS BY LOCATION: every spelling that survives is
       // another day the crew drives somewhere they have already been.
       //
       // Three things this folds, each seen in real tester output:
-      //   diacritics and spacing   Ìdí Ọ̀ Gán   = Idi Ogan
-      //   the possessive s         Family's Apartment = Family Apartment
+      //   diacritics and spacing   Àjà Ọ̀ Dé   = Aja Ode
+      //   the possessive s         Tenant's Flat = Tenant Flat
       //   Yorùbá "Ilé X"           Ilé Oníṣègùn = Onisegun's House
       //
       // It deliberately does NOT merge names that differ by more than this.
-      // "Igi Odan" and "Idi Ogan" are different words, and guessing that two
+      // "Igi Odan" and "Aja Ode" are different words, and guessing that two
       // differently spelled Yorùbá names are one place would send a crew to
       // the wrong village. Under-merging costs a duplicate row; over-merging
       // costs a wasted shoot day.
@@ -4313,8 +4319,8 @@
         // where two were needed. A name carrying "and" is a name listing
         // things that can be listed either way round.
         //
-        // It also catches a variant already in that script: "Resort Sip And
-        // Paint Room" and a "Paint And Sip" spelling are one room.
+        // It also catches a variant already in that script: "Lodge Wine And
+        // Paint Room" and a "Paint And Wine" spelling are one room.
         // "&" became the word "and" up in the normalisation, so only the one
         // token is looked for here. It must sit BETWEEN two words: a name
         // opening or closing with "and" is not joining two things.
@@ -5464,7 +5470,7 @@
               // the scene, and what it needs.
               //
               // The trade: where a heading says only "KITCHEN" and the
-              // model inferred "Mama Bola's Kitchen", we now print
+              // model inferred "Aunty Nike's Kitchen", we now print
               // KITCHEN. That is what an AD finds when they look the scene
               // up in the script they are holding, which is the test that
               // matters.
@@ -5868,7 +5874,7 @@
           //
           // A scene_type opens a span that runs forward until the next type
           // or a marked return, and with no return in the script, to the
-          // end of the film. iRANTI came back with 111 of 117 scenes shown
+          // end of the film. SCRIPT E came back with 111 of 117 scenes shown
           // as another time while only 37 carried a sequence type: the rest
           // is span inheritance.
           //
@@ -6546,8 +6552,8 @@
       // Two faults in a real character report that normalisation must NOT
       // fix by itself:
       //
-      // "Paul" with one scene sat beneath "Ben Paul" with thirteen. Almost
-      // certainly one man. But "Paul" and "Ben Paul" CAN be two characters,
+      // "Dare" with one scene sat beneath "Tope Dare" with thirteen. Almost
+      // certainly one man. But "Dare" and "Tope Dare" CAN be two characters,
       // and nothing in the data settles it. Merging them wrongly puts two
       // actors on one call sheet row with one call time, which is worse
       // than the duplicate — so this reports and never acts.
@@ -6567,8 +6573,8 @@
           if (SLATE_GROUP_CAST.test(slateKey(c.character))) groups.push(c.character);
         });
 
-        // One name wholly inside another, on a word boundary. "Paul" inside
-        // "Ben Paul" counts; "Ada" inside "Adaeze" does not, because that is
+        // One name wholly inside another, on a word boundary. "Dare" inside
+        // "Tope Dare" counts; "Ada" inside "Adaeze" does not, because that is
         // a different name rather than a shortening.
         list.forEach(function (a) {
           list.forEach(function (b) {
@@ -6853,13 +6859,13 @@
         }
 
         // The time of day is the last dash-separated part, and only when it
-        // reads like one. "INT. MAMA BOLA HOUSE - KITCHEN" has no time, and
+        // reads like one. "INT. AUNTY NIKE HOUSE - KITCHEN" has no time, and
         // calling "KITCHEN" the time would put it in the wrong column.
         var tod = '';
         // ── A dash does not always have a space on both sides ──
         //
         // This required whitespace EITHER SIDE of the dash, so a real
-        // heading on a paying filmmaker's script, "Resort/Bedroom– Night 6",
+        // heading, "Lodge/Annex– Night 6",
         // was not split at all. The whole tail stayed in the location, which
         // then read as a place with a time of day and a story day inside it
         // — and the location report carried it as somewhere a unit could be
@@ -7895,7 +7901,7 @@
       //
       // Detection is by English FUNCTION WORDS, not by diacritics. A
       // perfectly good English sentence can be thick with them —
-      // "Adahunse arrives at Ìdí Ọ̀ Gán" — and counting marks would re-run
+      // "Adahunse arrives at Àjà Ọ̀ Dé" — and counting marks would re-run
       // that section for nothing, at our cost.
       var SLATE_EN_FUNCTION_WORDS = {};
       ('the a an is are was were be been and or of to in on at with as from into onto ' +
@@ -10547,7 +10553,7 @@
             if (row && row.sep) {
               // check() breaks the page but does not redraw the table's
               // own header, so a page that STARTED with a day separator
-              // carried no column headings and no key — page 6 of iRANTI's
+              // carried no column headings and no key — page 6 of SCRIPT E's
               // board, found by rendering all five films and noticing the
               // board's page numbers ran 2,3,4,5,7.
               //
@@ -12746,7 +12752,7 @@
         // ── And the shooting-script margins, ADDED to whatever was found ──
         //
         // Not another cascade branch. The cascade tries B only when A found
-        // nothing in the whole document, and on iRANTI RECALL branch A finds
+        // nothing in the whole document, and on SCRIPT E branch A finds
         // 103 headings quite happily — it just cannot see the twelve that
         // carry no INT or EXT word, and it loses the number off the INTERCUT
         // lines. So this runs alongside, and does two separate jobs:
@@ -12756,7 +12762,7 @@
         //
         // The second is the subtler of the two. A line like
         //
-        //     7   INTERCUT – INT. DEBBY'S BEDROOM / INT. ADA'S BEDROOM   7
+        //     7   INTERCUT – INT. BUNMI'S BEDROOM / INT. TEMI'S BEDROOM   7
         //
         // matches on the INNER "INT." and so arrives with no number at all,
         // and an unnumbered scene is worse than a missing one: it reads as

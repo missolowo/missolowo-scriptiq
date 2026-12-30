@@ -567,7 +567,7 @@ console.log('\nA montage tag the page does not support is dropped');
 // Measured on real runs before this was fixed:
 //
 //   THE HILLS BETWEEN US   96 of 110 scenes tagged, 104 shown as another time
-//   iRANTI                 37 of 117 tagged,        111 shown as another time
+//   SCRIPT E                 37 of 117 tagged,        111 shown as another time
 //   a producer's script     8 of 117 tagged,         82 shown as another time
 //
 // An AD reading that is told two thirds of the film needs flashback
@@ -750,7 +750,7 @@ console.log('\nA (CONT\u2019D) heading is a page break, not a missing scene');
 //
 // A scene_type opens a span that runs forward until the next type or a
 // marked return, and with no return in the script, to the end of the
-// film. iRANTI came back with 111 of 117 scenes shown as another time
+// film. SCRIPT E came back with 111 of 117 scenes shown as another time
 // while only 37 carried a sequence type — the rest is span inheritance.
 //
 // Whether that is right turns on one fact: does the model type EVERY

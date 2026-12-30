@@ -17,6 +17,7 @@ const PROBES = [
   'pricing-probe',     // the three copies of a price still agree
   'resume-probe',      // an interrupted breakdown carries on, charged once
   'copy-probe',        // what we promise filmmakers, in the words they read
+  'customer-content-probe', // no user's screenplay in a public repo, ever
   'prompt-probe',      // what we pay the model for, and what we derive
   'merge-probe',       // the merge actually run: are the derived lists right
   'numbering-probe',   // what the # means, and whether we say so

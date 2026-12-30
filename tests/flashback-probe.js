@@ -8,7 +8,7 @@
 // FLASHBACK and not one marked BACK TO PRESENT. The script marked its
 // returns on every single one of them. It wrote them like this:
 //
-//     INT. MYSTICAL TENT BAR - EVENING - BACK TO PRESENT
+//     INT. MOONLIT TENT BAR - EVENING - BACK TO PRESENT
 //     EXT. ABUJA - DAY - FLASHBACK
 //
 // The last dash-separated part of the slug line. Not a bracketed
@@ -85,14 +85,14 @@ const typeFrom = new Function(block('function slateSceneTypeFrom')
 console.log('\nThe real headings from the 14 December script');
 {
   // Taken verbatim from the shapes that run produced.
-  ok('INT. MYSTICAL TENT BAR - EVENING - BACK TO PRESENT',
-     retIn('INT. MYSTICAL TENT BAR - EVENING - BACK TO PRESENT') === 'RETURN');
+  ok('INT. MOONLIT TENT BAR - EVENING - BACK TO PRESENT',
+     retIn('INT. MOONLIT TENT BAR - EVENING - BACK TO PRESENT') === 'RETURN');
   ok('  ...with a full stop after it',
      retIn('EXT. ROADSIDE - AFTERNOON - BACK TO PRESENT.') === 'RETURN');
   ok('  ...in the mixed case the script actually used',
      retIn('Ext. Roadside - Evening - Back To Present') === 'RETURN');
   ok('  ...and with the scene number run on, as the parse produced',
-     retIn('INT. MYSTICAL TENT BAR - EVENING - BACK TO PRESENT27') === 'RETURN');
+     retIn('INT. MOONLIT TENT BAR - EVENING - BACK TO PRESENT27') === 'RETURN');
 }
 
 console.log('\nA flashback heading is NOT a return');
@@ -302,7 +302,7 @@ console.log('\nA transition line is not a place — the locations that run shipp
      && place('EXT. BACK GATE - DAY') === null,
      'the anchor is the whole guard here — without it a real bar becomes a return');
   ok('  a slug line with the return at the end keeps its room',
-     place('INT. MYSTICAL TENT BAR - EVENING - BACK TO PRESENT') === null,
+     place('INT. MOONLIT TENT BAR - EVENING - BACK TO PRESENT') === null,
      'slateReturnInHeading reads that one; this must not touch the location');
   ok('  nothing at all is not a transition',
      place('') === null && place(null) === null);

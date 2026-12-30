@@ -1,12 +1,12 @@
 // Who is one person, who is two, and who is not a person at all.
 //
-// From a real character report sent in by a producer on 16 November:
+// From a real character report:
 //
-//   8  Glory        #24, #40, #43        3
+//   8  Lolade        #24, #40, #43        3
 //   12 Girl Voice   11                   1
-//   13 Paul         13                   1
+//   13 Dare         13                   1
 //   14 All The Guys 14                   1
-//   6  Ben Paul     14, #21, #23 ...     13
+//   6  Tope Dare     14, #21, #23 ...     13
 //
 // Three different faults, needing three different answers.
 //
@@ -14,7 +14,7 @@
 // slateKey caught only in its parenthesised form. MERGED, because a voice
 // credit is unambiguously the same actor.
 //
-// "Paul" (1 scene) beneath "Ben Paul" (13) is almost certainly one man. But
+// "Dare" (1 scene) beneath "Tope Dare" (13) is almost certainly one man. But
 // almost is not enough: merging two performers into one call sheet row with
 // one call time is worse than showing a duplicate. FLAGGED, never merged.
 //
@@ -114,17 +114,17 @@ console.log('\nVoice handling stays OUT of slateKey, which also keys locations')
 // ══════════════════════════════════════════════
 console.log('\nPossible duplicates are reported, never merged');
 {
-  const r = api.review([ch('Bayo', 23), ch('Ben Paul', 13), ch('Paul', 1), ch('Tayo', 4)]);
-  ok('Paul and Ben Paul are flagged',
-     r && r.pairs.some(p => p.shorter === 'Paul' && p.longer === 'Ben Paul'),
+  const r = api.review([ch('Bayo', 23), ch('Tope Dare', 13), ch('Dare', 1), ch('Tayo', 4)]);
+  ok('Dare and Tope Dare are flagged',
+     r && r.pairs.some(p => p.shorter === 'Dare' && p.longer === 'Tope Dare'),
      JSON.stringify(r && r.pairs));
   ok('  ...with both scene counts, so a reader can judge',
      r.pairs[0].shortTotal === 1 && r.pairs[0].longTotal === 13);
   ok('  ...and they are still TWO entries, not merged',
-     !same('Paul', 'Ben Paul'),
+     !same('Dare', 'Tope Dare'),
      'merging two performers into one call row is the worse mistake');
   ok('the wording says we left them alone',
-     /left them as they are/.test(api.html([ch('Ben Paul', 13), ch('Paul', 1)])));
+     /left them as they are/.test(api.html([ch('Tope Dare', 13), ch('Dare', 1)])));
 }
 
 console.log('\nA shorter name that is not a shortening is left alone');
@@ -162,7 +162,7 @@ console.log('\nGroup directions are named, not deleted');
        (api.review([ch(g, 1), ch('Bayo', 9)]) || { groups: [] }).groups.indexOf(g) >= 0);
   });
   ok('a real person is never flagged as a group',
-     api.review([ch('Bayo', 23), ch('Tayo', 4), ch('Glory', 3)]) === null);
+     api.review([ch('Bayo', 23), ch('Tayo', 4), ch('Lolade', 3)]) === null);
 }
 
 // ══════════════════════════════════════════════
