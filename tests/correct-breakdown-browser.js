@@ -52,14 +52,25 @@ const FIXTURE = `
     production: { production_id: '11111111-2222-3333-4444-555555555555', title: 'Probe' },
     breakdown: { title: 'Probe', scenes: scenes,
                  production_elements: { slate_run: { id: 'run-1' } },
+                 total_scenes: 3,
+                 // BY LABEL, which is what both reports actually store — see
+                 // slateRebuildLocations, which pushes s.scene_label.
+                 //
+                 // This fixture held scene INDICES until 30 December, and that
+                 // quietly disarmed the assertion below it: the remap turns
+                 // "#3" into "14" in Report 2, and a fixture holding 3 never
+                 // renders "Scenes: #3" whether the remap runs or not. The
+                 // check passed with the feature switched off. A fixture that
+                 // makes broken code look working is worse than one that makes
+                 // working code look broken, because nothing ever asks about it.
                  character_breakdown: [
-                   { character: 'ADUNNI', cast_number: 1, scenes: [1], total: 1 },
-                   { character: 'BABA NLA', cast_number: 2, scenes: [2], total: 1 },
-                   { character: 'GATEMAN', cast_number: 3, scenes: [3], total: 1 }],
+                   { character: 'ADUNNI', cast_number: 1, scenes: ['12'], total: 1 },
+                   { character: 'BABA NLA', cast_number: 2, scenes: ['13'], total: 1 },
+                   { character: 'GATEMAN', cast_number: 3, scenes: ['#3'], total: 1 }],
                  outline_schedule: [
-                   { set_location: 'The Danjumas mansion', scenes: [1], total: 1 },
-                   { set_location: "The Danjuma's mansion", scenes: [2], total: 1 },
-                   { set_location: 'Compound gate', scenes: [3], total: 1 }] },
+                   { set_location: 'The Danjumas mansion', scenes: ['12'], total: 1 },
+                   { set_location: "The Danjuma's mansion", scenes: ['13'], total: 1 },
+                   { set_location: 'Compound gate', scenes: ['#3'], total: 1 }] },
     schedule: { slate_run_id: 'run-1',
                 schedule: [{ day: 1, scenes: [{ scene_index: 1 }, { scene_index: 2 },
                                               { scene_index: 3 }] }] },

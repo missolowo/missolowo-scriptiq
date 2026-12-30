@@ -149,6 +149,7 @@ console.log('  node tests/signedout-nav-browser.js  what a stranger is offered i
 console.log('  node tests/logout-browser.js   signing out actually signs out');
 console.log('  node tests/tap-targets-browser.js  every control, measured at 375px');
 console.log('  node tests/measure-browser.js   how long a line of Slate\'s own writing is');
+console.log('  node tests/consistency-browser.js  the breakdown still agrees with itself');
 console.log('  node tests/continuity-pdf-browser.js  the carry table, actually drawn (needs jspdf)');
 console.log('  node tests/rating-browser.js  the rating card and its consent box, driven');
 console.log('  node tests/sample-beacon-browser.js  clicking a sample is recorded, and still opens');
