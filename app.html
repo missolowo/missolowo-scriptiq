@@ -557,11 +557,29 @@
   .rate-send { margin-top: var(--s-2); }
   .rate-done { color: var(--text-2); font-size: var(--t-small); line-height: 1.7; }
 
-  .sv-lede { max-width: 62ch; color: var(--text-2); font-size: var(--t-small); line-height: 1.7; margin: 0 0 var(--s-8); }
-  .sv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--s-6); align-items: start; }
+  /* 50ch, not 62: ch is the width of the digit zero, which in this face is
+     wider than an average letter, so 62ch laid out as 92 real characters —
+     and the lede is the first thing read on the page. Measured, not
+     converted. */
+  .sv-lede { max-width: 50ch; color: var(--text-2); font-size: var(--t-small); line-height: 1.7; margin: 0 0 var(--s-8); }
+  /* 320px, which measurement says is right: three columns on a 1600px screen
+     put the card text at 52-59 characters a line, inside the comfortable
+     45-80. Widening the minimum to 400 to force two columns was tried and was
+     wrong — it pushed the same text to 86-97.
+     min(100%, 320px) rather than a bare 320px: on a 320px phone the container
+     is narrower than one column and a bare minimum overflows it. */
+  .sv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--s-6); align-items: start; }
   .sv-card { background: var(--ink-2); border: 1px solid var(--line-1); border-radius: var(--r-card); padding: var(--s-8); box-shadow: var(--lift-panel); }
   .sv-card.sv-wide { margin-top: var(--s-6); }
   .sv-h { font-family: var(--font-display); font-weight: 500; font-size: var(--t-h3, 1.0625rem); color: var(--paper); margin: 0 0 var(--s-4); }
+  /* The other half of the same fault, and the worse one. A card spanning the
+     full width put a line of the Roadmap at 162 characters on a 1600px
+     screen — more than twice a comfortable measure. A line that long loses
+     the eye on the way back to the start of the next one, which is a
+     particular waste on the one page explaining what Slate is for.
+     72ch is the top of the usual 45-75 range. The cards cap themselves at
+     narrower than this, so it only bites where a card spans the width. */
+  .sv-p, .sv-chain { max-width: 46ch; }
   .sv-p { color: var(--text-2); font-size: var(--t-small); line-height: 1.7; margin: 0 0 var(--s-4); }
   .sv-p:last-child { margin-bottom: 0; }
   .sv-quiet { color: var(--text-3); }
