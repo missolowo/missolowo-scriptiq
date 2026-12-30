@@ -266,6 +266,21 @@ function slateDeriveSchedule(days, breakdown, slimScenes, slatePlaced, slateUnpl
         // printed beside a schedule from another.
         slate_run_id: breakdown.slate_run_id || '',
         slate_run_at: breakdown.slate_run_at || '',
+        // ── And WHICH CORRECTION of that breakdown ──
+        // A filmmaker can now fix a location or a scene number in place, so
+        // one breakdown run has more than one state: the one the model
+        // returned, and the one she corrected. The run id cannot tell those
+        // apart, and the schedule below was built from exactly one of them.
+        //
+        // Echoed here for the same reason as the run id, and from the same
+        // breakdown: the client's guard refuses to export a schedule whose
+        // breakdown has moved on since. Without this it had nothing to
+        // compare against, so once a correction was made the guard could
+        // never be satisfied — rebuild, and it still called the schedule
+        // stale. Empty means built from an uncorrected breakdown, which is
+        // the right answer for every schedule built before corrections
+        // existed.
+        slate_built_from_edit: breakdown.slate_edited_at || '',
         total_shoot_days: days.length,
         total_scenes: Object.keys(uniqueScenes).length,
         schedule_warning: crowdedDays
@@ -926,10 +941,35 @@ exports.handler = async function(event, context) {
 
     // Rate limit AFTER authenticating: it keys on the account and exempts
     // admins, and both of those were previously decided by the caller.
+    // ── Moving a scene is not building a schedule ──
+    //
+    // One endpoint serves three things: the first build, a rebuild after the
+    // filmmaker corrects the breakdown, and dragging a scene from one day to
+    // another. They shared one bucket of five an hour, and dragging scenes is
+    // the most ordinary thing anybody does in the workspace — six moves in an
+    // hour, and the seventh is told to come back at the top of the hour.
+    //
+    // Two accounts have already reached that ceiling, one of them with a
+    // single breakdown and five schedule calls inside one hour. That is not a
+    // person abusing anything; that is a person planning. Neither ever paid.
+    // I cannot prove the wall is why, and it is exactly the moment somebody
+    // is lost.
+    //
+    // Corrections made this worse rather than causing it: a rebuild is now an
+    // expected step, free of charge, and the export guard actively tells her
+    // to do it. Telling her to and then refusing is the worst of both.
+    //
+    // None of these spend a credit — the breakdown is the paywall — so the
+    // real cost of a call is the one small model call that writes the
+    // production notes, about a naira. The buckets are sized to stop a
+    // runaway loop, not to ration planning.
     if (!isAdminEmail) {
       const clientIP = getClientIP(event);
-      const rateLimit = await checkRateLimit(clientIP, 'schedule', 5, SUPABASE_SECRET, auth.authId || null);
-      if (!rateLimit.allowed) return rateLimitResponse(rateLimit.resetAt, 'schedule');
+      const isMove = !!day_assignment;
+      const bucket = isMove ? 'schedule-move' : 'schedule';
+      const limit = isMove ? 40 : 15;
+      const rateLimit = await checkRateLimit(clientIP, bucket, limit, SUPABASE_SECRET, auth.authId || null);
+      if (!rateLimit.allowed) return rateLimitResponse(rateLimit.resetAt, bucket);
     }
 
     // ── STEP 3b: Core access guard ──

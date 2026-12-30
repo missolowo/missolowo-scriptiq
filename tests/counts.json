@@ -59,6 +59,7 @@
  "details-sync-probe": 24,
  "feedback-handler-probe": 22,
  "event-handler-probe": 23,
- "schedule-stale-probe": 15,
- "customer-content-probe": 3
+ "schedule-stale-probe": 27,
+ "customer-content-probe": 3,
+ "schedule-limit-probe": 10
 }

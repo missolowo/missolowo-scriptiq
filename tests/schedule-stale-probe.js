@@ -144,5 +144,124 @@ console.log('\nAnd the refusal is wired to the export');
      /slateCallsheetOutOfDate\(\)\)[\s\S]{0,300}out of date/i.test(APP));
 }
 
+console.log('\nA correction, and the rebuild that answers it');
+{
+  // THE BUG THIS BLOCK EXISTS FOR.
+  //
+  // slate_built_from_edit was read by the guard and written by nothing. The
+  // guard was built first, and the field it compares against on the schedule
+  // side was never filled in. Before any correction both sides read empty,
+  // so every existing test passed and the gap stayed invisible. The moment a
+  // filmmaker corrected anything, the two sides could never agree again:
+  // rebuild, and the guard still called the fresh schedule stale. Her only
+  // way out was a new breakdown, at one credit — the exact cost the warning
+  // promises her she does not have to pay.
+  const corrected = {
+    slate_run_id: 'run-1',
+    slate_edited_at: '2026-12-30T14:00:00.000Z',
+    scenes: scenesOf(1, 2, 3)
+  };
+
+  set(corrected, sched('run-1', [{ day: 1, scenes: [1, 2] }, { day: 2, scenes: [3] }]));
+  ok('a schedule built before the correction is out of date', stale() === true,
+     'the case the guard was written for');
+
+  const rebuilt = sched('run-1', [{ day: 1, scenes: [1, 2] }, { day: 2, scenes: [3] }]);
+  rebuilt.slate_built_from_edit = corrected.slate_edited_at;
+  set(corrected, rebuilt);
+  ok('  ...and the rebuild clears it', stale() === false,
+     'without the stamp this stayed true forever and the export never opened');
+
+  // A second correction after the rebuild starts the cycle again.
+  const twice = Object.assign({}, corrected,
+    { slate_edited_at: '2026-12-30T15:00:00.000Z' });
+  set(twice, rebuilt);
+  ok('  ...then a further correction marks it stale again', stale() === true,
+     'the stamp records WHICH correction, not merely that one happened');
+
+  // An uncorrected breakdown must not be dragged in by this: a schedule built
+  // before corrections existed has no stamp, and neither side has an edit to
+  // compare. Crying wolf there would hit every schedule in the database.
+  set({ slate_run_id: 'run-1', scenes: scenesOf(1, 2, 3) },
+      sched('run-1', [{ day: 1, scenes: [1, 2] }, { day: 2, scenes: [3] }]));
+  ok('  ...while a schedule from before corrections existed is left alone',
+     stale() === false,
+     'both sides empty is not a mismatch; it is a schedule built from an '
+     + 'uncorrected breakdown, which is every schedule Slate built before today');
+}
+
+console.log('\nThe stamp reaches the schedule from the server');
+{
+  const fs = require('fs');
+  const path = require('path');
+  const handler = fs.readFileSync(
+    path.join(__dirname, '..', 'netlify', 'functions', 'schedule.js'), 'utf8');
+
+  // Built, not read. slateDeriveSchedule is the function that assembles the
+  // object the client receives, so this calls it with a corrected breakdown
+  // and an uncorrected one and looks at what comes back. A regex over the
+  // handler source would pass just as happily against a line that never runs.
+  const S = require(path.join(__dirname, '..', 'netlify', 'functions', 'schedule.js'));
+  const twoScenes = [
+    { scene_index: 1, scene_number: '1', location: 'LODGE', int_ext: 'INT', time_of_day: 'DAY', cast: [] },
+    { scene_index: 2, scene_number: '2', location: 'LODGE', int_ext: 'INT', time_of_day: 'DAY', cast: [] }
+  ];
+  const built = (bd) => S.slateDeriveSchedule(
+    [{ day: 1, scenes: [{ scene_index: 1 }, { scene_index: 2 }] }],
+    bd, twoScenes, [], [], '2027-01-10');
+
+  const fromCorrected = built({ title: 'T', slate_run_id: 'run-1', slate_run_at: 'x',
+                                slate_edited_at: '2026-12-30T14:00:00.000Z', scenes: twoScenes });
+  const fromPlain     = built({ title: 'T', slate_run_id: 'run-1', slate_run_at: 'x',
+                                scenes: twoScenes });
+
+  ok('a schedule built from a corrected breakdown carries that correction',
+     fromCorrected.slate_built_from_edit === '2026-12-30T14:00:00.000Z',
+     'got ' + JSON.stringify(fromCorrected.slate_built_from_edit));
+
+  ok('  ...and one built from an uncorrected breakdown carries nothing',
+     fromPlain.slate_built_from_edit === '',
+     'empty is the honest answer, and the one every schedule before today gives');
+
+  ok('  ...while the run stamp is untouched by all of this',
+     fromCorrected.slate_run_id === 'run-1' && fromPlain.slate_run_id === 'run-1');
+
+  // The guard reads both sides, so drive it with what the server actually
+  // produced rather than a hand-built schedule shaped like one.
+  const real = Object.assign({}, fromCorrected,
+    { schedule: [{ day: 1, scenes: [{ scene_index: 1 }, { scene_index: 2 }] }] });
+  set({ slate_run_id: 'run-1', slate_edited_at: '2026-12-30T14:00:00.000Z',
+        scenes: scenesOf(1, 2) }, real);
+  ok('  ...and the guard accepts the server\'s own output after a correction',
+     stale() === false,
+     'the end of the cycle: correct, rebuild, export opens');
+
+  ok('the stamp appears in the handler source too',
+     /slate_built_from_edit:\s*breakdown\.slate_edited_at/.test(handler),
+     'so a refactor that moves the assembly cannot quietly drop it');
+
+  ok('  ...echoed from the breakdown, never minted here',
+     !/slate_built_from_edit:\s*(new Date|Date\.now)/.test(handler),
+     'a schedule has no identity of its own, and a stamp it mints itself '
+     + 'would always agree with itself');
+
+  // Both build paths — generate, and move-a-scene — post through
+  // slateBreakdownForSchedule. If that dropped the field the server would
+  // stamp empty and the guard would nag forever, which is the failure this
+  // whole block exists to close. It spreads the breakdown; this holds it to that.
+  ok('  ...and slateBreakdownForSchedule carries slate_edited_at through',
+     /function slateBreakdownForSchedule[\s\S]{0,400}Object\.assign\(\{\}, bd,/.test(APP),
+     'the one assumption the server stamp rests on');
+
+  // The move path reshapes an existing schedule by rebuilding it from the
+  // same breakdown, so it receives a fresh stamp rather than preserving one.
+  // Worth asserting, because a move that cleared the stamp would re-trigger
+  // the guard on a schedule nobody had corrected since.
+  ok('  ...so moving a scene rebuilds through the same endpoint',
+     (APP.match(/slateFetch\('\/\.netlify\/functions\/schedule'/g) || []).length >= 2,
+     'one stamp on the server covers both paths; two client stamps would '
+     + 'have been two places to forget');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
 process.exit(fail ? 1 : 0);

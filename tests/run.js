@@ -18,6 +18,7 @@ const PROBES = [
   'resume-probe',      // an interrupted breakdown carries on, charged once
   'copy-probe',        // what we promise filmmakers, in the words they read
   'customer-content-probe', // no user's screenplay in a public repo, ever
+  'schedule-limit-probe',  // what the schedule endpoint rations, and what it must not
   'prompt-probe',      // what we pay the model for, and what we derive
   'merge-probe',       // the merge actually run: are the derived lists right
   'numbering-probe',   // what the # means, and whether we say so
