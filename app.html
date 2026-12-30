@@ -496,6 +496,9 @@
        focus. The heading is 15px and the location 13px, so tapping to fix a
        scene number threw the page about before a character was typed. */
     .slate-ed-live { font-size: 16px; padding: 8px 10px; }
+
+    /* The rest of the touch sizing is at the end of this stylesheet, after
+       the rules it has to override. See "A tap is not a click, part two". */
   }
 
   /* A receipt, not an invitation: it appears only once something has been
@@ -810,6 +813,36 @@
   .generate-btn.ready { display: inline-flex; }
   .credit-warning { display: none; margin-top: var(--s-4); padding: var(--s-4); background: rgba(217,106,87,0.1); border: 1px solid rgba(217,106,87,0.3); border-radius: var(--r-control); color: var(--error); font-size: var(--t-small); text-align: center; }
   .credit-warning.active { display: block; }
+  /* ── A tap is not a click, part two ──
+     These have to sit HERE, below the rules they override. The first attempt
+     put them in the coarse-pointer block further up, which is before
+     .rate-star and .m-menu are declared — same specificity, so the later base
+     rule won and the stars stayed 35 x 30. It read as done and was not. Only
+     re-measuring caught it, which is the second time today that measuring
+     after the fix was the thing that saved it. */
+  @media (pointer: coarse) {
+    /* THE RATING STARS, which could record the wrong answer.
+       35 x 30 each, five side by side, and a miss here does not do nothing —
+       it lands on the neighbour and files a different score. Every other
+       small target on this page costs somebody a second tap. This one quietly
+       writes the wrong number into the only feedback Slate collects, and the
+       filmmaker never knows it happened. 9 and 10 take them to 44 x 46; five
+       of those plus their gaps come to 262px inside a 375px screen. */
+    .rate-star { padding: 9px 10px; }
+
+    /* The only way to reach navigation on a phone, at 40 x 40. Four pixels,
+       on the one control nothing else can substitute for. */
+    .m-menu { width: 44px; height: 44px; }
+
+    /* 51 x 16, and it opens the language row — how somebody shooting in
+       Yoruba tells Slate what it is reading, not a decoration. */
+    .lang-summary-toggle { padding: 14px 10px; }
+
+    /* Left alone on purpose: the call-time and shoot-day fields come out
+       36-40px tall, and they are wide, typed into rather than aimed at, and
+       well spaced. Growing them would push the call sheet's own rows out of
+       line for four pixels nobody is losing a tap to. */
+  }
 </style>
 </head>
 <body>

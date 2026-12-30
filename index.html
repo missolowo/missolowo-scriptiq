@@ -981,6 +981,31 @@ a { color: inherit; }
   .hero__video { display: none; }
   /* Durations already zeroed by tokens.css. */
 }
+
+/* ── A tap is not a click ──
+   Measured at 375px: Sign in came out 64 x 19, the signup button 107 x 40,
+   and the footer links 16px tall — X, at 10 x 16, being the smallest thing
+   on the site. Apple asks 44 x 44 and Google 48 x 48.
+
+   Sign in is the one that matters. Most people arriving here already have an
+   account, or are about to, and this is the whole job of the page; a
+   19px-tall target for it is a funnel with a narrow door. The signup button
+   sits beside it and should not be the easier of the two to hit by accident.
+
+   Expanded with padding, which these can take: they are inline links in a
+   header and a footer with space around them, not words inside a sentence.
+   Nothing here is positioned against a neighbour closely enough to swallow
+   its taps — the footer links wrap in a list, and the two header controls sit
+   at opposite ends of a flex row.
+
+   The logo links and the back links on the inner pages are left as they are:
+   nobody needs to hit a wordmark, and a back link has the browser's own
+   gesture behind it. */
+@media (pointer: coarse) {
+  .nav__signin { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 10px; }
+  .btn--compact { min-height: 44px; }
+  .foot__social a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 8px; }
+}
 </style>
 </head>
 

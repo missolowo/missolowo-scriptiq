@@ -147,6 +147,7 @@ console.log('  node tests/authui-browser.js   the password toggle, measured in a
 console.log('  node tests/workspace-nav-browser.js  the way back, and an empty list, rendered');
 console.log('  node tests/signedout-nav-browser.js  what a stranger is offered in the sidebar');
 console.log('  node tests/logout-browser.js   signing out actually signs out');
+console.log('  node tests/tap-targets-browser.js  every control, measured at 375px');
 console.log('  node tests/continuity-pdf-browser.js  the carry table, actually drawn (needs jspdf)');
 console.log('  node tests/rating-browser.js  the rating card and its consent box, driven');
 console.log('  node tests/sample-beacon-browser.js  clicking a sample is recorded, and still opens');
