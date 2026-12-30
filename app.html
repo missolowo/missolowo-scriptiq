@@ -5936,10 +5936,11 @@
           var k = slateLocationKey(raw);
           if (k && slateLocLabel[k]) s.location = slateLocLabel[k];
         });
-        // Same treatment for the set, which also reaches the call sheet.
-        merged.scenes.forEach(function (s) {
-          if (slateIsPlaceholderLocation(s.set)) s.set = '';
-        });
+        // Same treatment for the set, which also reaches the call sheet —
+        // placeholders blanked, and a set that only repeats its location
+        // blanked too. See slateNormaliseSets for why the duplicate is
+        // deleted rather than kept in step with the location.
+        slateNormaliseSets(merged);
 
         var charMap = {}, locMap = {}, slateCastOrder = 0;
 
@@ -7424,6 +7425,20 @@
           slateRebuildLocations(slateBreakdown);
         }
 
+        // A correction can CREATE the duplicate the load-time cleanup
+        // removes: correct a location to the words the set already holds, or
+        // type the location's own name into the set, and the scene is back to
+        // carrying the same room twice — with the documents preferring the
+        // copy she did not just edit. Same rule, applied at the other end.
+        //
+        // Where that happens the set goes blank and its mark leaves the
+        // heading, which looks like the edit was refused. It was not: the
+        // documents now print that name once, from the location, which is
+        // what they would have printed anyway.
+        if (field === 'location' || field === 'set') {
+          slateNormaliseSets(slateBreakdown);
+        }
+
         // ── The mark that keeps the other documents honest ──
         // A schedule built before this correction is now wrong about it.
         // slateScheduleOutOfDate() reads this stamp, the export refuses,
@@ -7621,6 +7636,34 @@
                   + slateEscapeHtml(slateStoryDay(s.story_day)) + '</span>'
                 : '')
             + '</div>'
+            // ── The room, which the crew sees and the filmmaker did not ──
+            //
+            // scene.set is printed on the call sheet row, the shooting
+            // schedule row and the stripboard, and had never appeared on the
+            // breakdown: the field most visible to a crew was the one least
+            // visible to the person who could correct it. If the model put
+            // the wrong room on a scene, she met it for the first time on the
+            // call sheet — or the AD did, on set.
+            //
+            // On its own line, not folded into the heading above. Inline was
+            // tried first and measured: on a 375px phone the heading wrapped,
+            // the rows closed up, and the location's touch area covered the
+            // set entirely — the mark came out ONE PIXEL across, which is to
+            // say unreachable. The heading was already at its width. A slug
+            // line is INT. PLACE - DAY and the room is not part of it.
+            //
+            // Shown only where it has a value, which after slateNormaliseSets
+            // means a room genuinely different from the location rather than
+            // a second copy of it. Where there is none the documents fall
+            // back to the location, which is the right answer and needs no
+            // apology on screen.
+            + (s.set
+                ? '<div style="margin-top:6px;font-size:13px;color:var(--text-2,#B5AFA3);'
+                  + 'font-family:var(--font-data)">'
+                  + '<span style="color:var(--text-3,#8A8578);letter-spacing:0.08em">SET </span>'
+                  + slateEdSpan(s, 'set', s.set)
+                  + '</div>'
+                : '')
             // Said in words, not just a badge. A reader should never have to
             // work out whether they are inside a flashback by counting back
             // through the script.
@@ -8373,14 +8416,67 @@
         }
       }
 
+      // ── A set that only repeats its location is not a set ──
+      //
+      // scene.set is the ROOM. It reaches a crew on three documents — the
+      // call sheet row, the shooting schedule row and the stripboard — and
+      // all three read `sc.set || sc.location`, so the set wins wherever it
+      // has a value.
+      //
+      // Across the last sixty days, 92% of scenes carry a set and 41% of
+      // those hold the same words as the location. That second copy says
+      // nothing: `set || location` prints the identical string either way.
+      //
+      // It is worse than redundant. Correcting a location writes
+      // scene.location and nothing else, so a duplicate set keeps the old
+      // spelling and the documents go on printing it — the filmmaker fixes
+      // the apostrophe, the card and the locations report update, and the
+      // call sheet the crew is holding still says the old name. The same
+      // documents-arguing-with-each-other fault that took this morning to
+      // find, one field along.
+      //
+      // Two copies could be kept in step. Deleting the duplicate is better:
+      // there is nothing left to go stale, no rule to remember at the
+      // correction site, and `set` having a value now MEANS a genuinely
+      // different room, which is what lets the breakdown show it without
+      // comparing anything at render time.
+      //
+      // slateLocationKey, not slateKey. slateKey folds a trailing possessive
+      // and would turn Lagos into Lago — the distinction that cost four
+      // probes this morning.
+      function slateNormaliseSets(bd) {
+        if (!bd || !Array.isArray(bd.scenes)) return bd;
+        bd.scenes.forEach(function (s) {
+          if (!s) return;
+          if (slateIsPlaceholderLocation(s.set)) { s.set = ''; return; }
+          var set = String(s.set || '').trim();
+          var loc = String(s.location || s.set_location || '').trim();
+          if (!set || !loc) return;
+          if (slateLocationKey(set) === slateLocationKey(loc)) s.set = '';
+        });
+        return bd;
+      }
+
+      // Every stored breakdown comes through here on its way into memory, so
+      // this is where the cleanup belongs: the merge runs on a fresh script,
+      // and this runs on one reopened from the server. Both doors, one
+      // function. No migration either — the next save writes the cleaned
+      // shape, so stored breakdowns converge as they are opened.
       function slateAdoptRunStamp(bd) {
         if (!bd) return bd;
         var run = (bd.production_elements && bd.production_elements.slate_run) || null;
         bd.slate_run_id = (run && run.id) ? String(run.id) : '';
         bd.slate_run_at = (run && run.at) ? String(run.at) : '';
         bd.slate_fingerprint = (run && run.fingerprint) ? String(run.fingerprint) : '';
-        return bd;
+        return slateNormaliseSets(bd);
       }
+
+      // Exposed for the same reason slateRenderSettings and
+      // slateRenderResumeOffer are: it is the door every stored breakdown
+      // comes through, and a probe that cannot call it is reduced to
+      // asserting on a fixture it built itself, which tests nothing.
+      window.slateAdoptRunStamp = slateAdoptRunStamp;
+      window.slateNormaliseSets = slateNormaliseSets;
 
       function slateScriptFingerprint(text) {
         var t = String(text || '');

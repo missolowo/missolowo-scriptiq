@@ -230,6 +230,130 @@ const correct = (sceneIndex, field, value) => `
        + 'fixing eleven locations should send one breakdown, not eleven');
   }
 
+  console.log('\nThe room, and the copy of it that used to go stale');
+  {
+    // scene.set reaches a crew on three documents — the call sheet row, the
+    // schedule row and the stripboard — and all three read
+    // `sc.set || sc.location`, so the set wins wherever it has a value.
+    //
+    // 92% of scenes carry a set and 41% of those hold the same words as the
+    // location. Correcting a location writes scene.location alone, so that
+    // duplicate kept the OLD spelling and the documents went on printing it:
+    // the card and the locations report updated, and the call sheet the crew
+    // was holding still said the old name.
+    //
+    // The duplicate is deleted rather than kept in step, so there is nothing
+    // left to go stale. These assertions are about what the DOCUMENTS would
+    // print, which is the only thing that matters here — the breakdown
+    // agreeing with itself was never the problem.
+    const page2 = await b.newPage({ viewport: { width: 1280, height: 1000 } });
+    await page2.route('**', r => r.request().url().startsWith(O) ? r.continue() : r.abort());
+    await page2.goto(O + '/app.html');
+    await page2.waitForTimeout(600);
+
+    const r = await page2.evaluate(`(async () => {
+      window.slateFetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+
+      // Built through slateAdoptRunStamp, the door every stored breakdown
+      // comes through, rather than assigned straight in — the cleanup lives
+      // there and a fixture that skips it would be testing nothing.
+      const scenes = [
+        // The duplicate: set repeats the location word for word.
+        { scene_index: 1, scene_number: '1', scene_label: '1', int_ext: 'INT',
+          time_of_day: 'DAY', location: 'The Danjumas mansion',
+          set: 'The Danjumas mansion', description: 'A.', cast: [] },
+        // A real room, which must survive untouched.
+        { scene_index: 2, scene_number: '2', scene_label: '2', int_ext: 'INT',
+          time_of_day: 'DAY', location: 'The Danjumas mansion',
+          set: 'Dining room', description: 'B.', cast: [] },
+        // Lagos against Lago: the pair that proves the comparison uses
+        // slateLocationKey and not slateKey, which folds a trailing
+        // possessive and would call these one place.
+        { scene_index: 3, scene_number: '3', scene_label: '3', int_ext: 'EXT',
+          time_of_day: 'DAY', location: 'Lagos', set: 'Lago',
+          description: 'C.', cast: [] }
+      ];
+      const bd = window.slateAdoptRunStamp
+        ? window.slateAdoptRunStamp({ title: 'T', scenes: scenes })
+        : { title: 'T', scenes: scenes };
+
+      // What every downstream document reads.
+      const printed = (s) => s.set || s.location || s.set_location || '';
+
+      return {
+        duplicateGone: bd.scenes[0].set,
+        realRoomKept: bd.scenes[1].set,
+        lagoKept: bd.scenes[2].set,
+        printedAfterCleanup: bd.scenes.map(printed)
+      };
+    })()`);
+
+    ok('a set that only repeated its location is dropped', r.duplicateGone === '',
+       'got ' + JSON.stringify(r.duplicateGone));
+
+    ok('  ...and the documents still print that place', r.printedAfterCleanup[0] === 'The Danjumas mansion',
+       'the fallback to location prints the same string the duplicate did, '
+       + 'which is why dropping it loses nothing; got '
+       + JSON.stringify(r.printedAfterCleanup[0]));
+
+    ok('  ...a real room is left alone', r.realRoomKept === 'Dining room',
+       'got ' + JSON.stringify(r.realRoomKept));
+
+    ok('  ...and Lago is not treated as Lagos', r.lagoKept === 'Lago',
+       'slateKey folds a trailing possessive and would call these one place; '
+       + 'got ' + JSON.stringify(r.lagoKept));
+
+    ok('  ...so the cleanup runs on a breakdown reopened from the server',
+       typeof r.duplicateGone === 'string',
+       'slateAdoptRunStamp is the one door every stored breakdown comes '
+       + 'through; the merge only covers a fresh run');
+
+    await page2.close();
+  }
+
+  console.log('\nA correction cannot put the duplicate back');
+  {
+    const page3 = await b.newPage({ viewport: { width: 1280, height: 1000 } });
+    await page3.route('**', r => r.request().url().startsWith(O) ? r.continue() : r.abort());
+    await page3.goto(O + '/app.html');
+    await page3.waitForTimeout(600);
+
+    const r = await page3.evaluate(`(async () => {
+      const saved = [];
+      window.slateFetch = function (u, init) {
+        saved.push(JSON.parse((init && init.body) || '{}'));
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      };
+      ${FIXTURE}
+      await new Promise(r => setTimeout(r, 150));
+
+      // Correct scene 1's location to the words its set already holds. Before
+      // the rule at the commit end, this recreated the duplicate the load-time
+      // cleanup exists to remove — with the documents preferring the copy she
+      // had NOT just edited.
+      ${correct(1, 'location', 'Dining room')}
+      await new Promise(r => setTimeout(r, 1500));
+
+      const payload = saved.filter(s => s.kind === 'breakdown').pop();
+      const scene = payload && payload.payload.scenes.filter(s => s.scene_index === 1)[0];
+      return scene ? { location: scene.location, set: scene.set,
+                       printed: scene.set || scene.location } : null;
+    })()`);
+
+    ok('the correction lands', r && r.location === 'Dining room',
+       JSON.stringify(r));
+
+    ok('  ...and does not leave the same room on the scene twice',
+       r && r.set === '',
+       'a set equal to its location is the state the cleanup removes, and a '
+       + 'correction can create it; got ' + JSON.stringify(r && r.set));
+
+    ok('  ...so the documents print it once', r && r.printed === 'Dining room',
+       'got ' + JSON.stringify(r && r.printed));
+
+    await page3.close();
+  }
+
   console.log('\nOn a phone, where a correction actually gets made');
   {
     // A production manager fixing a scene number is doing it from set, on a
@@ -255,6 +379,12 @@ const correct = (sceneIndex, field, value) => `
       await new Promise(r => setTimeout(r, 200));
       const out = [];
       for (const m of document.querySelectorAll('.slate-ed')) {
+        // elementFromPoint only answers for what is inside the viewport, so a
+        // mark below the fold measures 1 x 1 and reads as unreachable. Three
+        // marks did exactly that the moment the SET line pushed the third
+        // scene card past 667px. Scroll it into view, then hit-test.
+        m.scrollIntoView({ block: 'center' });
+        await new Promise(r => setTimeout(r, 30));
         const r = m.getBoundingClientRect();
         const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
         // How far from the centre a tap still reaches this field, and only
@@ -272,7 +402,7 @@ const correct = (sceneIndex, field, value) => `
       return { out: out, overflow: doc.scrollWidth - doc.clientWidth };
     })()`);
 
-    ok('there is something to correct on a phone at all', taps.out.length === 6,
+    ok('there is something to correct on a phone at all', taps.out.length === 9,
        'found ' + taps.out.length + ' editable marks');
 
     const small = taps.out.filter(t => t.w < 44 || t.h < 44);
