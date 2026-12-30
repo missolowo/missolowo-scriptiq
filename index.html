@@ -1625,7 +1625,32 @@ a { color: inherit; }
    a looker into a user. */
 document.addEventListener('click', function (e) {
   var s = e.target.closest('[data-sample]');
-  if (s) siqTrack('sample_open', { document_type: s.getAttribute('data-sample') });
+  if (!s) return;
+  var kind = s.getAttribute('data-sample');
+
+  /* GA4 still, because Duet needs it for channel attribution. */
+  siqTrack('sample_open', { document_type: kind });
+
+  /* And our own record, because GA4 is not one we can rely on. Measured on
+     29 December: GA4 reported 2 monthly active users where the database
+     showed 15. The sample documents look like the strongest thing on this
+     page — signups that start a breakdown went from 58% to 88% after they
+     were published — and until now there was no record of anyone opening
+     one that we could trust.
+
+     sendBeacon, not fetch: the browser is about to navigate to a PDF, and
+     a fetch can be cancelled by that navigation. A beacon is handed to the
+     browser to deliver afterwards and survives the page going away. If it
+     is unavailable, nothing is sent and the PDF still opens — counting a
+     read is never worth delaying one. */
+  try {
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon('/.netlify/functions/event', new Blob([JSON.stringify({
+        name: 'sample_opened',
+        document_type: kind
+      })], { type: 'application/json' }));
+    }
+  } catch (err) { /* never block the link */ }
 });
 
 document.addEventListener('click', function (e) {

@@ -53,9 +53,10 @@
  "call-times-probe": 20,
  "seo-probe": 23,
  "scope-probe": 495,
- "model-probe": 211,
+ "model-probe": 213,
  "subscribe-run": 41,
  "extract-probe": 23,
  "details-sync-probe": 24,
- "feedback-handler-probe": 22
+ "feedback-handler-probe": 22,
+ "event-handler-probe": 23
 }

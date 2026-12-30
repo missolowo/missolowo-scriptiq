@@ -26,6 +26,7 @@ const PROBES = [
   'extract-probe',      // the sandbox builder, held to account on the real file
   'details-sync-probe', // production details follow the filmmaker, not the browser
   'feedback-handler-probe', // what the function would WRITE, without a deploy
+  'event-handler-probe',    // the one endpoint that takes unauthenticated writes
   'separator-probe', // a dash with a space on only one side
   'title-probe', // the title, read off the front matter
   'cast-lookalike-probe', // names that are nearly, but not quite, the same name
@@ -143,6 +144,7 @@ console.log('  node tests/authui-browser.js   the password toggle, measured in a
 console.log('  node tests/workspace-nav-browser.js  the way back, and an empty list, rendered');
 console.log('  node tests/continuity-pdf-browser.js  the carry table, actually drawn (needs jspdf)');
 console.log('  node tests/rating-browser.js  the rating card and its consent box, driven');
+console.log('  node tests/sample-beacon-browser.js  clicking a sample is recorded, and still opens');
 console.log('  node tests/footer-width.js    the page footer still fits on the page (needs jspdf)');
 console.log('  node tests/slugline-width.js  a slugline wraps rather than running off the page (needs jspdf)');
 process.exit(failed ? 1 : 0);
