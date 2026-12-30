@@ -27,6 +27,7 @@ const PROBES = [
   'details-sync-probe', // production details follow the filmmaker, not the browser
   'feedback-handler-probe', // what the function would WRITE, without a deploy
   'event-handler-probe',    // the one endpoint that takes unauthenticated writes
+  'schedule-stale-probe',   // the middle link of the chain, guarded at last
   'separator-probe', // a dash with a space on only one side
   'title-probe', // the title, read off the front matter
   'cast-lookalike-probe', // names that are nearly, but not quite, the same name

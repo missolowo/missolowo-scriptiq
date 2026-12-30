@@ -254,6 +254,62 @@ function ok(label, cond, detail) {
      'this is the guard that makes restoring safe at all: a call sheet '
      + 'that disagrees with the schedule sends a unit to the wrong place');
 
+  // ── A schedule from another run must not leave the building ──
+  //
+  // The call sheet has refused a stale export since November. The schedule
+  // had no such guard, and a schedule is the document a whole unit plans
+  // around: locations booked, cast called, vehicles hired.
+  console.log('\nA stale schedule at the export');
+  const staleSched = await page.evaluate(async () => {
+    window.slateProductionId = '11111111-2222-3333-4444-555555555555';
+    window.slateRestoreProduction({
+      production: { production_id: '11111111-2222-3333-4444-555555555555', title: 'Probe' },
+      // The run stamp is NOT a top-level field on a breakdown.
+      // slateAdoptRunStamp overwrites slate_run_id from
+      // production_elements.slate_run.id on every restore, so a fixture
+      // that sets it at the top level gets an empty stamp — and the guard
+      // then correctly declines to guess, which looks exactly like the
+      // guard not working. Third fixture of this family this week.
+      breakdown: { title: 'Probe', character_breakdown: [], outline_schedule: [],
+                   production_elements: { slate_run: { id: 'run-NEW' } },
+                   scenes: [{ scene_index: 1, scene_number: '12', int_ext: 'INT',
+                              time_of_day: 'DAY', location: 'C', set: 'Y',
+                              description: 'x', cast: ['ADE'] }] },
+      // Built from a run that is no longer the one in hand.
+      schedule: { slate_run_id: 'run-OLD',
+                  schedule: [{ day: 1, scenes: [{ scene_index: 1 }] }] },
+      call_sheets: []
+    });
+
+    let said = null;
+    window.alert = function (m) { said = String(m); };
+    const Real = window.jspdf.jsPDF;
+    let built = 0;
+    window.jspdf.jsPDF = function () { built++; const i = new Real(...arguments);
+                                       i.save = function () { return i; }; return i; };
+    const posted = [];
+    window.slateFetch = function (u, init) {
+      posted.push(JSON.parse((init && init.body) || '{}'));
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    };
+    await window.slateExportSchedule();
+    window.jspdf.jsPDF = Real;
+    return { said, built, posted: posted.length };
+  });
+
+  ok('the export refuses it', /out of date/i.test(staleSched.said || ''), staleSched.said);
+  ok('  ...naming the breakdown as what changed',
+     /breakdown has changed/i.test(staleSched.said || ''),
+     'a refusal without a reason is a wall; with one it is an instruction');
+  ok('  ...and saying the rebuild is free',
+     /costs no credit/i.test(staleSched.said || ''),
+     'the fear of spending a credit is what would make somebody send the '
+     + 'stale document instead of rebuilding');
+  ok('no PDF is produced', staleSched.built === 0, String(staleSched.built));
+  ok('  ...and nothing is recorded as exported', staleSched.posted === 0,
+     'a refused export is not an export, and counting it would quietly '
+     + 'inflate the one adoption number we now trust');
+
   await page.close(); await b.close(); srv.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
   process.exit(fail ? 1 : 0);

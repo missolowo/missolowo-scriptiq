@@ -52,11 +52,12 @@
  "callsheet-gaps-probe": 19,
  "call-times-probe": 20,
  "seo-probe": 23,
- "scope-probe": 500,
+ "scope-probe": 501,
  "model-probe": 213,
  "subscribe-run": 41,
  "extract-probe": 23,
  "details-sync-probe": 24,
  "feedback-handler-probe": 22,
- "event-handler-probe": 23
+ "event-handler-probe": 23,
+ "schedule-stale-probe": 15
 }

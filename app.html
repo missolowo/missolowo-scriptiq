@@ -8687,6 +8687,63 @@
       // Precise on purpose: moving a scene on day 3 does not invalidate
       // day 1's call sheet, and saying it does teaches a production
       // manager to ignore the warning.
+      // ── Is this schedule still the one the breakdown asks for? ──
+      //
+      // The chain is breakdown, then schedule, then call sheets, and each
+      // document carries the run stamp of the breakdown it descends from.
+      // slateCallsheetOutOfDate() has guarded the last link since November.
+      // The middle link had no guard at all: slateExportSchedule would hand
+      // somebody a schedule built from a different run of the script, with
+      // nothing said, and a schedule is the document a whole unit plans
+      // around.
+      //
+      // Two ways it can be wrong, and both matter:
+      //
+      //   It came from another run. Re-running a screenplay produces a new
+      //   breakdown with a new stamp; a schedule still in hand from the old
+      //   one can agree day for day and describe a different script.
+      //
+      //   It no longer covers the scenes. A breakdown that gained or lost
+      //   scenes leaves a schedule that misses some or schedules ones that
+      //   are gone. Compared by scene index, the same way the call sheet
+      //   does it, so the two guards agree about what "the same scenes"
+      //   means.
+      //
+      // Both stamps must be present to disagree. A production saved before
+      // stamps existed has neither, and that is unknown, not wrong — the
+      // same rule the call sheet guard follows.
+      function slateScheduleOutOfDate() {
+        if (!slateSchedule || !slateBreakdown) return false;
+
+        if (slateBreakdown.slate_run_id && slateSchedule.slate_run_id
+            && slateBreakdown.slate_run_id !== slateSchedule.slate_run_id) {
+          return true;
+        }
+
+        var ids = function (list) {
+          var seen = {};
+          (list || []).forEach(function (s) {
+            if (s && s.scene_index !== undefined && s.scene_index !== null) {
+              seen[s.scene_index] = true;
+            }
+          });
+          return Object.keys(seen).map(Number)
+            .sort(function (a, b) { return a - b; }).join(',');
+        };
+
+        var scheduled = [];
+        (slateSchedule.schedule || []).forEach(function (d) {
+          (d && d.scenes ? d.scenes : []).forEach(function (sc) { scheduled.push(sc); });
+        });
+
+        // A breakdown with no scene indexes at all tells us nothing, so it
+        // is not evidence of staleness.
+        var fromBreakdown = ids(slateBreakdown.scenes);
+        if (!fromBreakdown) return false;
+
+        return fromBreakdown !== ids(scheduled);
+      }
+
       function slateCallsheetOutOfDate() {
         if (!slateCallsheet || !slateSchedule) return false;
         // A sheet from a different breakdown run is out of date whatever
@@ -10655,6 +10712,23 @@
       // ── DOCUMENT: SHOOTING SCHEDULE ──
       async function slateExportSchedule() {
         if (!slateSchedule) { alert('Generate a shooting schedule first.'); return; }
+        // ── The same refusal the call sheet has had since November ──
+        //
+        // A PDF leaves the building. It is sent to a unit, printed, and
+        // planned around: locations booked, cast called, vehicles hired. A
+        // schedule built from a different run of the script sends all of
+        // that to the wrong place, and until now nothing said so.
+        //
+        // Rebuilding costs no credit — the schedule is computed in code,
+        // and the one model call in it writes a sentence of notes per day.
+        // So the refusal can afford to be firm: there is nothing to weigh
+        // against doing it properly.
+        if (slateScheduleOutOfDate()) {
+          alert('This schedule is out of date \u2014 the scene breakdown has changed '
+            + 'since it was made.\n\nRebuild it from the current breakdown before '
+            + 'sending it to anyone. It costs no credit.');
+          return;
+        }
         window.slateActiveScript = await slatePrepareFont(slateSchedule);
         var s = slateSchedule;
         var days = s.schedule || [];
