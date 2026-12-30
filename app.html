@@ -7874,7 +7874,20 @@
             return '<div style="display:flex;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line-1,#2E323A);font-size:13px">'
               + '<span style="color:var(--paper,#F4EFE6);font-weight:600"><span style="color:var(--gold,#D4A64A);font-family:var(--font-data);margin-right:10px">' + (c.cast_number || '') + '</span>' + slateEdCast(c) + '</span>'
               + '<span style="color:var(--text-2,#B5AFA3)">Scenes: ' + (c.scenes || []).join(', ') + '</span>'
-              + '<span style="color:var(--gold,#D4A64A);font-family:monospace">' + (c.total || (c.scenes || []).length) + '</span></div>';
+              // ── Two numbers in one row, and they are not the same kind of number ──
+              // The cast number on the left and the scene count on the right
+              // were both --gold, so a row read "1 ADUNNI ... 1" with nothing
+              // but position to say which was which. One is an IDENTIFIER the
+              // crew calls an actor by, written on a call sheet and never
+              // changed; the other is how much work the part is.
+              //
+              // Gold is the identifier colour in this layout — the scene
+              // number carries it in the heading above — so it stays with the
+              // cast number alone. The count takes the name's own paper-white,
+              // because scanning for who carries the film is what this column
+              // is for, and it should not have to compete with the number
+              // beside the name.
+              + '<span style="color:var(--paper,#F4EFE6);font-family:monospace;font-weight:600">' + (c.total || (c.scenes || []).length) + '</span></div>';
           }).join('') + '</div>';
         // Under the report rather than above it: a reader meets the numbers
         // first and the explanation when they need it.
@@ -7887,7 +7900,7 @@
             return '<div style="display:flex;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line-1,#2E323A);font-size:13px">'
               + '<span style="color:var(--paper,#F4EFE6)">' + (l.set_location || '') + '</span>'
                             + '<span style="color:var(--text-2,#B5AFA3)">Scenes: ' + (l.scenes || []).join(', ') + '</span>'
-              + '<span style="color:var(--gold,#D4A64A);font-family:var(--font-data);min-width:24px;text-align:right">' + (l.total || (l.scenes || []).length) + '</span></div>';
+              + '<span style="color:var(--paper,#F4EFE6);font-family:var(--font-data);font-weight:600;min-width:24px;text-align:right">' + (l.total || (l.scenes || []).length) + '</span></div>';
           }).join('') + '</div>';
         html += slateNumberingNoteHtml(data.scenes);
         html += '<div style="font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--gold,#D4A64A);margin:28px 0 12px">Report 4 — Production Elements</div>';
