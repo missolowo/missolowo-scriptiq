@@ -30,7 +30,7 @@ it carries structure only: no rows, no keys, no customer data. Table and column
 names are already visible in the code that queries them, so nothing here is
 newly exposed by the repository being public.
 
-Row-level security is enabled on all eleven tables and the eighteen policies
+Row-level security is enabled on all eleven tables and the seventeen policies
 are included. Those are the part most worth reading: they are what stands
 between one filmmaker's screenplay and another's.
 
@@ -39,7 +39,7 @@ between one filmmaker's screenplay and another's.
     ./supabase/verify-baseline.sh
 
 It applies the baseline to an empty Postgres and compares what gets built
-against what the file claims — eleven tables, 103 columns, eighteen policies,
+against what the file claims — eleven tables, 103 columns, seventeen policies,
 RLS on every table, twenty-eight constraints. It needs a local Postgres (16 was
 used) and `RUNAS` set to a non-root user, because `initdb` refuses to run as
 root. Nothing it does touches the live project; it is a scratch cluster in a

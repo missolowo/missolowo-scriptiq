@@ -1,11 +1,8 @@
--- NOT RUN. Awaiting the Founder's written approval, per her standing rule
--- that no production database change happens without it.
+-- APPLIED 30 December 2026, approved by the Founder in writing.
 --
--- Renamed from PENDING_ to a plain timestamp once it has been applied, and
--- this header replaced with the date it ran. The credit ledger migration sat
--- for four days saying "NOT YET RUN" after it had run, because nothing made
--- anybody look again; the prefix is so that this one is visible in a
--- directory listing until it is dealt with.
+-- Verified after: anon and authenticated hold zero UPDATE grants on this
+-- table, one policy remains ("Users can view own data"), and the eleven
+-- SELECT grants the app's single GET depends on are untouched.
 --
 -- ─────────────────────────────────────────────────────────────────────────
 -- THE PAYWALL IS WRITABLE FROM THE BROWSER

@@ -71,7 +71,7 @@ FAIL=0
 check() { [ "$2" = "$3" ] || { echo "  MISMATCH $1: expected $3, built $2"; FAIL=1; }; }
 check tables      "$TABLES"      11
 check columns     "$COLUMNS"     103
-check policies    "$POLICIES"    18
+check policies    "$POLICIES"    17
 check rls         "$RLS"         11
 check constraints "$CONSTRAINTS" 28
 

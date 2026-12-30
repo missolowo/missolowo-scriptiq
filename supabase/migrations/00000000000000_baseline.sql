@@ -235,6 +235,13 @@ alter table public.users enable row level security;
 
 -- Policies. The thing most worth reviewing here: they are what
 -- stands between one filmmaker's screenplay and another's.
+--
+-- public.users has SELECT only. Its UPDATE policy was removed on
+-- 30 December along with the column grants behind it — see
+-- 20261230173000_close_users_update.sql. Four tables (config,
+-- credit_ledger, events, rate_limits) carry no policy at all, which with
+-- row-level security on means deny-all to clients: only the service key
+-- reaches them, which is right for tables nothing but the server touches.
 
 create policy "Service role can insert breakdowns" on public.breakdowns for insert
   with check (true);
@@ -288,9 +295,6 @@ create policy "Service role can update schedules" on public.schedules for update
 
 create policy "Users can view own schedules" on public.schedules for select
   using ((auth.uid() = user_id));
-
-create policy "Users can update own data" on public.users for update
-  using ((auth.uid() = id));
 
 create policy "Users can view own data" on public.users for select
   using ((auth.uid() = id));
