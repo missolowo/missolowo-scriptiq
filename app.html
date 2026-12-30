@@ -10191,6 +10191,49 @@
       }
 
       // ── DOCUMENT: SCRIPT BREAKDOWN ──
+      // ── A document actually leaving for set ──
+      //
+      // "They generated a schedule" and "they took a schedule to set" are
+      // different questions, and only the second one says the product is
+      // being used. Until now the only record of an export went to GA4,
+      // which on 29 December reported 2 monthly active users against the
+      // database's 15.
+      //
+      // slateFetch rather than sendBeacon, which is the opposite of the
+      // choice made for the sample links on the homepage. Two reasons, and
+      // both are about this being a different moment:
+      //
+      //   The page is NOT navigating away. The PDF is built in the browser
+      //   and saved; nothing unloads, so a request cannot be cancelled by a
+      //   navigation and a beacon buys nothing.
+      //
+      //   This filmmaker is signed in, and which of them exported matters.
+      //   sendBeacon cannot carry an Authorization header; slateFetch
+      //   attaches the token, so the row knows whose export it was.
+      //
+      // Fire and forget. A counter that fails must never cost somebody the
+      // document they just asked for.
+      function slateRecordExport(kind) {
+        try {
+          if (!window.slateFetch) return;
+          var post = window.slateFetch('/.netlify/functions/event', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: 'document_exported',
+              document_type: kind,
+              production_id: window.slateProductionId || null
+            })
+          });
+          if (post && post.catch) post.catch(function () {});
+        } catch (e) { /* never block a download */ }
+        // No siqTrack here. Each of the three export sites already fires
+        // its own pdf_export with more in it than this would carry — scene
+        // counts, shoot days, which day a call sheet is for. Adding a
+        // poorer copy would double every export in GA4 and make the
+        // richer one harder to read.
+      }
+
       async function slateExportBreakdown() {
         if (!slateBreakdown) { alert('Run a scene breakdown first.'); return; }
         window.slateActiveScript = await slatePrepareFont(slateBreakdown);
@@ -10498,6 +10541,7 @@
 
         siqTrack('pdf_export', { document_type: 'breakdown', scenes: scenes.length });
         pdf.save((d.title || 'production').replace(/\s+/g, '-').toLowerCase() + '-breakdown.pdf');
+        slateRecordExport('breakdown');
       }
       
       // ── Page eighths — production-standard page math (V2 launch scope) ──
@@ -11174,6 +11218,7 @@
 
         siqTrack('pdf_export', { document_type: 'schedule', shoot_days: days.length });
         pdf.save(((s.title || 'production').replace(/\s+/g, '-').toLowerCase()) + '-shooting-schedule.pdf');
+        slateRecordExport('schedule');
       }
       
       // ── DOCUMENT: CALL SHEET (Design v3 layout) ──
@@ -11766,6 +11811,7 @@
 
         siqTrack('pdf_export', { document_type: 'callsheet', shoot_day: cs.shoot_day });
         pdf.save(((cs.title || 'production').replace(/\s+/g, '-').toLowerCase()) + '-call-sheet-day-' + (cs.shoot_day || 1) + '.pdf');
+        slateRecordExport('callsheet');
       }
      
       // ── PRODUCTION DETAILS — operational data the AI cannot know ──

@@ -1,0 +1,175 @@
+// ── Does the document actually leave for set? ──
+//
+// "They generated a schedule" and "they took a schedule to set" are
+// different questions, and only the second says the product is being used.
+// Until today the only record of an export went to GA4, which on
+// 29 December reported 2 monthly active users against the database's 15.
+//
+// This drives all three real exports in a browser, with jsPDF served from
+// node_modules in place of the CDN, and reads back what each one would
+// record. Two things have to hold at once, and the second matters more:
+// the export is recorded, AND the filmmaker still gets their PDF.
+
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const p = require('path');
+const ROOT = p.join(__dirname, '..');
+const UMD = p.join(ROOT, 'node_modules/jspdf/dist/jspdf.umd.js');
+const T = { '.html':'text/html','.css':'text/css','.js':'text/javascript',
+            '.png':'image/png','.svg':'image/svg+xml' };
+
+let pass = 0, fail = 0;
+function ok(label, cond, detail) {
+  if (cond) { pass++; console.log('  ok   ' + label); }
+  else { fail++; console.log('  FAIL ' + label + (detail ? '\n         ' + detail : '')); }
+}
+
+(async () => {
+  if (!fs.existsSync(UMD)) {
+    console.log('  (jspdf not installed — skipping)\n0 passed, 0 failed\n');
+    return;
+  }
+  const srv = http.createServer((rq, rs) => {
+    const rel = decodeURIComponent(rq.url.split('?')[0]).replace(/^\/+/, '');
+    const f = p.join(ROOT, rel || 'index.html');
+    const o = f.startsWith(ROOT) && fs.existsSync(f) && fs.statSync(f).isFile();
+    rs.writeHead(o ? 200 : 404, { 'Content-Type': T[p.extname(f)] || 'text/plain' });
+    rs.end(o ? fs.readFileSync(f) : 'x');
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const O = 'http://127.0.0.1:' + srv.address().port;
+
+  const b = await chromium.launch();
+  const page = await b.newPage({ viewport: { width: 1280, height: 900 } });
+  await page.route('**', route => {
+    const u = route.request().url();
+    if (/jspdf.*\.js$/i.test(u)) {
+      return route.fulfill({ status: 200, contentType: 'text/javascript',
+                             body: fs.readFileSync(UMD, 'utf8') });
+    }
+    return u.startsWith(O) ? route.continue() : route.abort();
+  });
+  await page.goto(O + '/app.html');
+  await page.waitForTimeout(600);
+
+  const out = await page.evaluate(async () => {
+    const scenes = [
+      { scene_index: 1, scene_number: '12', story_day: '3', int_ext: 'INT',
+        time_of_day: 'DAY', location: 'Compound', set: 'Yard',
+        description: 'A morning.', cast: ['ADE'], costume: ['White agbada'] },
+      { scene_index: 2, scene_number: '48', story_day: '3', int_ext: 'EXT',
+        time_of_day: 'DAY', location: 'Market', set: 'Stalls',
+        description: 'The same morning.', cast: ['ADE'] }
+    ];
+    const schedule = { schedule: [
+      { day: 2, scenes: [{ scene_index: 1 }] },
+      { day: 9, scenes: [{ scene_index: 2 }] }
+    ] };
+    const callSheets = [{ shoot_day: 2, title: 'Probe', scenes: [{ scene_index: 1 }] }];
+
+    // Keep the PDFs in memory and count that each one was really produced.
+    const Real = window.jspdf.jsPDF;
+    let built = 0, saved = 0;
+    window.jspdf.jsPDF = function () {
+      const inst = new Real(...arguments);
+      built++;
+      inst.save = function () { saved++; return inst; };
+      return inst;
+    };
+
+    // Capture what would be posted, and which caller posted it.
+    const posted = [];
+    window.slateFetch = function (url, init) {
+      posted.push({ url: String(url), body: JSON.parse((init && init.body) || '{}'),
+                    auth: !!(init && init.headers) });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    };
+    const beacons = [];
+    navigator.sendBeacon = function (u) { beacons.push(String(u)); return true; };
+    const ga = [];
+    window.gtag = function (k, name, params) { ga.push({ name, params }); };
+
+    // The real caller sets this BEFORE calling restore, and
+    // slateRestoreProduction does not set it itself. Leaving it out gave
+    // two exports recorded with production_id null, which looked like a
+    // product bug and was a fixture bug — the same class of mistake as
+    // writing a schedule as days[]/day_number yesterday.
+    window.slateProductionId = '11111111-2222-3333-4444-555555555555';
+    window.slateRestoreProduction({
+      production: { production_id: '11111111-2222-3333-4444-555555555555', title: 'Probe' },
+      breakdown: { scenes, title: 'Probe', character_breakdown: [],
+                   outline_schedule: [], production_elements: {} },
+      schedule: schedule,
+      call_sheets: callSheets
+    });
+
+    // Breakdown and schedule only. A call sheet is built by a network call
+    // to netlify/functions/callsheet, so one cannot exist in an offline
+    // harness — and slateRestoreProduction deliberately clears
+    // slateCallsheet, so a reopened production has none either. Its
+    // recorder is checked against the source below instead.
+    let threw = null;
+    let callsheetSaid = null;
+    window.alert = function (m) { callsheetSaid = String(m); };
+    try {
+      await window.slateExportBreakdown();
+      await window.slateExportSchedule();
+      await window.slateExportCallsheet();
+    } catch (e) { threw = e.message; }
+
+    window.jspdf.jsPDF = Real;
+    return { threw, built, saved, posted, beacons, ga, callsheetSaid };
+  });
+
+  ok('all three exports run without throwing', !out.threw, out.threw);
+  ok('  ...and both PDFs are actually produced', out.built >= 2 && out.saved === 2,
+     'built ' + out.built + ', saved ' + out.saved);
+
+  ok('two exports are recorded', out.posted.length === 2, String(out.posted.length));
+  ok('  ...to our own endpoint',
+     out.posted.every(x => /\/\.netlify\/functions\/event$/.test(x.url)),
+     JSON.stringify(out.posted.map(x => x.url)));
+  ok('  ...one per document, named correctly',
+     out.posted.map(x => x.body.document_type).join(',') === 'breakdown,schedule',
+     out.posted.map(x => x.body.document_type).join(','));
+
+  // The third recorder, checked where it sits rather than by running it.
+  const APP = fs.readFileSync(p.join(ROOT, 'app.html'), 'utf8');
+  ok('the call sheet records its export too',
+     /slateExportCallsheet\(\)[\s\S]*?pdf\.save\([^\n]*\n\s*slateRecordExport\('callsheet'\)/
+       .test(APP),
+     'it cannot be run offline: a call sheet is built by a network call');
+
+  // Worth knowing, and not a fault of this change: reopening a saved
+  // production hands slateRestoreProduction its call sheets and the
+  // function sets slateCallsheet to null, so the export button answers
+  // "Generate a call sheet first" for documents the server already holds.
+  ok('a reopened production has no call sheet to export',
+     /generate a call sheet first/i.test(out.callsheetSaid || ''),
+     'recorded as current behaviour, not endorsed: load.js returns the '
+     + 'saved call sheets and slateRestoreProduction discards them');
+  ok('  ...as document_exported, not something else',
+     out.posted.every(x => x.body.name === 'document_exported'));
+  ok('  ...carrying the production they came from',
+     out.posted.every(x => x.body.production_id === '11111111-2222-3333-4444-555555555555'),
+     JSON.stringify(out.posted.map(x => x.body.production_id)));
+
+  // The opposite choice from the homepage samples, and deliberately so:
+  // nothing is navigating away here, and WHICH filmmaker exported matters,
+  // which a beacon cannot carry because it has no Authorization header.
+  ok('it goes through the authenticated fetch, not a beacon',
+     out.beacons.length === 0,
+     'sendBeacon cannot carry a token, and an export with no filmmaker '
+     + 'attached answers a weaker question than the one we are asking');
+
+  // Each export site already fires its own richer GA4 event. A second,
+  // poorer copy would double every export there.
+  ok('GA4 is not fired twice per export', out.ga.length === 2, String(out.ga.length));
+  ok('  ...and keeps the detail the existing events carry',
+     out.ga.some(e => e.params && 'scenes' in e.params)
+     && out.ga.some(e => e.params && 'shoot_days' in e.params),
+     JSON.stringify(out.ga.map(e => Object.keys(e.params || {}))));
+
+  await page.close(); await b.close(); srv.close();
+  console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
+  process.exit(fail ? 1 : 0);
+})();
