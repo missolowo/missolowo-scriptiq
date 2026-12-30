@@ -7657,10 +7657,24 @@
             // a second copy of it. Where there is none the documents fall
             // back to the location, which is the right answer and needs no
             // apology on screen.
+            // Colour carries the CLASS of information here, and the room is
+            // the same class as the location: a place a unit is sent to, read
+            // off a slug line. So it is set in the heading's own paper-white
+            // monospace at 13px — identical to "INT. ... — DAY" above it —
+            // and not in the body grey.
+            //
+            // The first version used --text-2, which is the colour of the
+            // description line directly beneath. Three grey lines stacked up
+            // and the room read as an afterthought wedged between the heading
+            // and the prose, when it is the thing printed on the call sheet.
+            //
+            // The label stays recessed and small: it names the field, it is
+            // not the answer, and it should never compete with the room.
             + (s.set
-                ? '<div style="margin-top:6px;font-size:13px;color:var(--text-2,#B5AFA3);'
-                  + 'font-family:var(--font-data)">'
-                  + '<span style="color:var(--text-3,#8A8578);letter-spacing:0.08em">SET </span>'
+                ? '<div style="margin-top:5px;font-family:monospace;font-size:13px;'
+                  + 'color:var(--paper,#F4EFE6)">'
+                  + '<span style="color:var(--text-3,#8A8578);font-size:10px;'
+                  + 'letter-spacing:0.14em;vertical-align:1px">SET </span>'
                   + slateEdSpan(s, 'set', s.set)
                   + '</div>'
                 : '')
