@@ -467,6 +467,37 @@
     box-shadow: inset 0 1px 3px rgba(0,0,0,.5), 0 0 0 3px rgba(212,166,74,.12);
   }
 
+  /* ── A tap is not a click ──
+     Measured on a 375px iPhone SE with a breakdown on screen: the
+     scene-number mark is 18 x 20px and the location 157 x 17. Apple asks for
+     44 x 44 and Google 48 x 48, so every editable target failed — and the
+     scene number, the smallest of the six, is the one a production manager
+     fixes from set, on her phone, in a hurry, which is the whole reason
+     correcting in place exists.
+
+     Expanded with an overlay rather than with padding. padding-bottom would
+     push the dashed underline away from the words it underlines, and that
+     underline is the entire signal that the field can be corrected at all.
+
+     The numbers are measured, not chosen: 57px of clear space sits between
+     the number and the location on one heading, and 150px between one scene
+     card and the next, so 14 each way fits with room over and
+     nothing interactive to collide with. The overlay does cover a little
+     plain text either side, so a tap just short of a field opens that field.
+     A tap that lands early is a better failure than a tap that lands
+     nowhere. */
+  @media (pointer: coarse) {
+    .slate-ed { position: relative; }
+    .slate-ed::after {
+      content: ''; position: absolute;
+      left: -14px; right: -14px; top: -14px; bottom: -14px;
+    }
+    /* iOS Safari zooms the whole page when an input smaller than 16px takes
+       focus. The heading is 15px and the location 13px, so tapping to fix a
+       scene number threw the page about before a character was typed. */
+    .slate-ed-live { font-size: 16px; padding: 8px 10px; }
+  }
+
   /* A receipt, not an invitation: it appears only once something has been
      corrected. */
   .ws-edit-bar {
@@ -1788,15 +1819,88 @@
         });
       };
 
+      // ── Logging out has to actually log out ──
+      //
+      // It removed scriptiq_user — the display record the sidebar reads —
+      // and nothing else. The screen said signed out. On the disk:
+      //
+      //   scriptiq_token      the access token, good for about an hour
+      //   scriptiq_refresh    mints new access tokens, indefinitely
+      //   slate_breakdown     the scene breakdown of somebody's film
+      //   slate_schedule      the shooting schedule built from it
+      //   slate_production_details:*   title, director, contacts
+      //   slate_resume        an interrupted run, ready to carry on
+      //
+      // slateSession.clear() already did the token half correctly, and was
+      // only ever called when a refresh failed after a 401. The button never
+      // called it.
+      //
+      // Picture where Slate is used: one laptop in a production office, a
+      // cybercafé, a machine borrowed for an afternoon. Somebody taps Log Out
+      // to hand it over, and both the key to the account and the breakdown of
+      // an unreleased film stay behind. /load answers a valid token with the
+      // full production list, and the documents do not even need the token —
+      // they are sitting in localStorage.
+      //
+      // The privacy page says a screenplay is used for one thing and that we
+      // do not keep it. Leaving its breakdown on a shared machine after the
+      // filmmaker asked to be signed out is not keeping that promise.
+      //
+      // Two parts, in this order, because they fail differently. Local first
+      // and unconditionally: a filmmaker on bad hotel wifi must still be able
+      // to sign out, so nothing here waits on a network call. Then ask
+      // Supabase to revoke the session, because clearing localStorage removes
+      // this copy of the refresh token and not any copy already taken.
+      //
+      // scope=local, deliberately. Global would also sign her out on her
+      // phone, which is not what Log Out on this laptop offered to do.
+      function slateLogOut() {
+        var token = '';
+        try { token = (window.slateSession && window.slateSession.token()) || ''; } catch (e) {}
+
+        try {
+          if (window.slateSession) window.slateSession.clear();
+          else localStorage.removeItem('scriptiq_user');
+        } catch (e) {}
+
+        // Everything derived from that filmmaker's screenplay. Prefix keys
+        // are swept rather than listed, because they are per-production and
+        // a list would go stale the first time somebody opened a second one.
+        try {
+          ['slate_breakdown', 'slate_schedule', 'slate_resume',
+           'slate_last_payment_ref'].forEach(function (k) {
+            localStorage.removeItem(k);
+          });
+          var doomed = [];
+          for (var i = 0; i < localStorage.length; i++) {
+            var key = localStorage.key(i);
+            if (key && (key.indexOf('slate_production_details:') === 0 ||
+                        key.indexOf('slate_rated:') === 0)) doomed.push(key);
+          }
+          doomed.forEach(function (k) { localStorage.removeItem(k); });
+        } catch (e) {}
+
+        // slate_welcome_seen is deliberately kept: it is about this device,
+        // carries nothing personal, and clearing it would greet the same
+        // person again on their own laptop every time they signed out.
+
+        if (typeof renderAccount === 'function') renderAccount();
+        if (typeof gateHomeView === 'function') gateHomeView();
+
+        if (token) {
+          fetch(SUPABASE_URL + '/auth/v1/logout?scope=local', {
+            method: 'POST',
+            headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + token }
+          }).catch(function () {});
+        }
+      }
+      window.slateLogOut = slateLogOut;
+
       var logoutLink = document.querySelector('a[href="#logout"]');
       if (logoutLink) {
         logoutLink.addEventListener('click', function(e) {
           e.preventDefault();
-          if (confirm('Log out of Missolowo Slate?')) {
-            localStorage.removeItem('scriptiq_user');
-            renderAccount();
-            gateHomeView();
-          }
+          if (confirm('Log out of Missolowo Slate?')) { slateLogOut(); }
         });
       }
 

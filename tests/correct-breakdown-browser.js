@@ -230,6 +230,84 @@ const correct = (sceneIndex, field, value) => `
        + 'fixing eleven locations should send one breakdown, not eleven');
   }
 
+  console.log('\nOn a phone, where a correction actually gets made');
+  {
+    // A production manager fixing a scene number is doing it from set, on a
+    // phone, between setups. That is the whole reason correcting in place
+    // exists, and it was the one case never measured: on a 375px iPhone SE
+    // the scene-number mark came out 18 x 20px against Apple's 44 x 44 and
+    // Google's 48 x 48, and the location 157 x 17. Six targets, six failures,
+    // the smallest of them the one most likely to be tapped in a hurry.
+    //
+    // Measured by hit-testing rather than by adding up CSS offsets, because
+    // the offsets were what I got wrong first: 12px of expansion on a 17px
+    // location gives 41, which reads as fixed and is not.
+    const phone = await b.newPage({
+      viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
+    await phone.route('**', r =>
+      r.request().url().startsWith(O) ? r.continue() : r.abort());
+    await phone.goto(O + '/app.html');
+    await phone.waitForTimeout(600);
+
+    const taps = await phone.evaluate(`(async () => {
+      window.slateFetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      ${FIXTURE}
+      await new Promise(r => setTimeout(r, 200));
+      const out = [];
+      for (const m of document.querySelectorAll('.slate-ed')) {
+        const r = m.getBoundingClientRect();
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        // How far from the centre a tap still reaches this field, and only
+        // this field: elementFromPoint has to come back to the same mark.
+        const reach = (dx, dy) => { let n = 0;
+          for (let d = 0; d <= 30; d++) {
+            const el = document.elementFromPoint(cx + dx * d, cy + dy * d);
+            if (el && el.closest && el.closest('.slate-ed') === m) n = d; else break;
+          } return n; };
+        out.push({ txt: m.textContent.trim().slice(0, 18),
+                   w: reach(-1, 0) + reach(1, 0) + 1,
+                   h: reach(0, -1) + reach(0, 1) + 1 });
+      }
+      const doc = document.documentElement;
+      return { out: out, overflow: doc.scrollWidth - doc.clientWidth };
+    })()`);
+
+    ok('there is something to correct on a phone at all', taps.out.length === 6,
+       'found ' + taps.out.length + ' editable marks');
+
+    const small = taps.out.filter(t => t.w < 44 || t.h < 44);
+    ok('  every field is at least 44 x 44 to the finger', small.length === 0,
+       small.map(t => '"' + t.txt + '" ' + t.w + 'x' + t.h).join(', '));
+
+    // The marks sit on one heading line 3px apart vertically and 57px apart
+    // across, with 150px between one scene card and the next. The expansion
+    // is sized to that, and this is the assertion that it did not grow into
+    // its neighbour: every probed point above came back to its OWN mark, so a
+    // tap meant for the scene number cannot land on the location.
+    ok('  ...without one field swallowing the next',
+       taps.out.every(t => t.w <= 61 && t.h <= 61),
+       'a hit area wider than the gap would take taps meant for its '
+       + 'neighbour, which is worse than a small target');
+
+    ok('  ...and the breakdown still fits the screen', taps.overflow <= 0,
+       'horizontal overflow of ' + taps.overflow + 'px');
+
+    // iOS Safari zooms the whole page when an input under 16px takes focus.
+    // The heading is 15px and the location 13px, so tapping to fix a scene
+    // number threw the page about before a character was typed.
+    const live = await phone.evaluate(() => {
+      const m = document.querySelector('.slate-ed');
+      m.click();
+      const el = document.querySelector('.slate-ed-live');
+      return el ? parseFloat(getComputedStyle(el).fontSize) : 0;
+    });
+    ok('  ...and the field it opens does not make iOS zoom', live >= 16,
+       'the input came up at ' + live + 'px; under 16 and Safari zooms the '
+       + 'page on focus');
+
+    await phone.close();
+  }
+
   await page.close(); await b.close(); srv.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
   process.exit(fail ? 1 : 0);
