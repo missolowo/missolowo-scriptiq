@@ -8401,6 +8401,10 @@
       // ============================================================
       var slateSchedule = null;
       var slateCallsheet = null;
+      // Every saved call sheet for the open production, keyed by shoot day.
+      // Only one is live in slateCallsheet at a time; this is what makes
+      // changing the day show a saved sheet instead of rebuilding one.
+      var slateSavedCallsheets = {};
        // Bridge for the Productions view, which lives in a separate script
       // block and cannot assign to these variables directly.
       window.slateRestoreProduction = function (data) {
@@ -8410,10 +8414,52 @@
         // looked at them again.
         slateBreakdown = slateAdoptRunStamp(data.breakdown);
         slateSchedule = data.schedule || null;
-        slateCallsheet = null;
+
+        // ── The call sheets come back too ──
+        //
+        // load.js returns every saved call sheet for this production, and
+        // this line used to set slateCallsheet to null and drop them. A
+        // filmmaker who reopened a production and pressed Call Sheet PDF
+        // was told "Generate a call sheet first" for a document the server
+        // was holding and had just handed over.
+        //
+        // Restoring them is safe because slateCallsheetOutOfDate() already
+        // does the work that clearing them was doing by brute force: it
+        // compares the run stamp, checks the day still exists in the
+        // schedule, and compares scene indexes. A sheet made against an
+        // older run is caught there, on screen and again at export, and
+        // caught with a reason the filmmaker can read — which clearing it
+        // silently never was.
+        //
+        // The lowest shoot day is shown, because that is where a unit
+        // starts. The rest stay in slateSavedCallsheets so changing the day
+        // shows a saved sheet rather than rebuilding one.
+        slateSavedCallsheets = {};
+        (data.call_sheets || []).forEach(function (row) {
+          if (!row) return;
+          var sheet = row.sheet || row.payload || row.sheet_data || null;
+          var day = Number(row.day_number != null ? row.day_number
+                           : (sheet && sheet.shoot_day));
+          if (sheet && !isNaN(day)) slateSavedCallsheets[day] = sheet;
+        });
+        var savedDays = Object.keys(slateSavedCallsheets)
+          .map(Number).sort(function (a, b) { return a - b; });
+        slateCallsheet = savedDays.length
+          ? slateSavedCallsheets[savedDays[0]]
+          : null;
         if (data.script_text) extractedScriptText = data.script_text;
         if (typeof renderWorkspaceResults === 'function') renderWorkspaceResults(slateBreakdown, null, { complete: true });
         if (slateSchedule && typeof renderWorkspaceSchedule === 'function') renderWorkspaceSchedule(slateSchedule);
+        // Shown, not merely held. Restoring the variable alone would leave
+        // the export button working over a blank panel, which is worse than
+        // the button refusing: it would send a document nobody had looked at.
+        if (slateCallsheet && typeof renderWorkspaceCallsheet === 'function') {
+          renderWorkspaceCallsheet(slateCallsheet);
+          var sel = document.getElementById('wsDaySelect');
+          if (sel && slateCallsheet.shoot_day != null) {
+            sel.value = String(slateCallsheet.shoot_day);
+          }
+        }
       };
       // Close the current production and return to a clean uploader.
       // Everything is already saved, so nothing is lost — this just
@@ -8422,6 +8468,9 @@
         slateBreakdown = null;
         slateSchedule = null;
         slateCallsheet = null;
+        // Cleared with everything else. A saved sheet surviving into the
+        // next production is one film's call times on another film's day.
+        slateSavedCallsheets = {};
         extractedScriptText = '';
         window.slateProductionId = null;
         window.slateScriptTitle = null;
@@ -8900,6 +8949,31 @@
         var cb = document.getElementById('wsCallsheetBtn');
         if (cb) cb.addEventListener('click', runWorkspaceCallsheet);
 
+        // ── Changing the day shows a saved sheet rather than rebuilding ──
+        //
+        // A production that has been worked on has a call sheet per shoot
+        // day, all of them saved. Before this, flipping the selector did
+        // nothing until Generate was pressed, so a filmmaker comparing
+        // Day 2 against Day 5 rebuilt both — and rebuilding is a network
+        // round trip for a document the server already holds.
+        //
+        // A day with no saved sheet is left alone: the panel keeps showing
+        // whichever sheet is live, and Generate still does the work. Only
+        // a day we actually hold is swapped in, and slateCallsheet follows
+        // it so the export button sends what is on screen.
+        var daySel = document.getElementById('wsDaySelect');
+        if (daySel) {
+          daySel.addEventListener('change', function () {
+            var want = parseInt(daySel.value, 10);
+            var saved = slateSavedCallsheets[want];
+            if (!saved) return;
+            slateCallsheet = saved;
+            if (typeof renderWorkspaceCallsheet === 'function') {
+              renderWorkspaceCallsheet(saved);
+            }
+          });
+        }
+
         // onclick rather than addEventListener: this function runs again on
         // every move, and addEventListener would stack a fresh handler each
         // time until one tap moved a scene five days at once.
@@ -9093,6 +9167,9 @@
           }
           var cs = JSON.parse(raw);
            slateCallsheet = cs;
+          // Kept in step, so flipping the day selector away and back shows
+          // the sheet just built rather than the one it replaced.
+          if (cs && cs.shoot_day != null) slateSavedCallsheets[Number(cs.shoot_day)] = cs;
           document.getElementById('wsExportBar').style.display = 'block';
           siqTrack('callsheet_completed', { shoot_day: day });
           renderWorkspaceCallsheet(cs);

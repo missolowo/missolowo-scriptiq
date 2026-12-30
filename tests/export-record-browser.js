@@ -60,11 +60,17 @@ function ok(label, cond, detail) {
         time_of_day: 'DAY', location: 'Market', set: 'Stalls',
         description: 'The same morning.', cast: ['ADE'] }
     ];
-    const schedule = { schedule: [
+    const schedule = { slate_run_id: 'run-1', schedule: [
       { day: 2, scenes: [{ scene_index: 1 }] },
       { day: 9, scenes: [{ scene_index: 2 }] }
     ] };
-    const callSheets = [{ shoot_day: 2, title: 'Probe', scenes: [{ scene_index: 1 }] }];
+    // Two days, as load.js returns them: { day_number, sheet }.
+    const callSheets = [
+      { day_number: 9, sheet: { shoot_day: 9, title: 'Probe', slate_run_id: 'run-1',
+                                scenes: [{ scene_index: 2 }], cast: [], crew: [] } },
+      { day_number: 2, sheet: { shoot_day: 2, title: 'Probe', slate_run_id: 'run-1',
+                                scenes: [{ scene_index: 1 }], cast: [], crew: [] } }
+    ];
 
     // Keep the PDFs in memory and count that each one was really produced.
     const Real = window.jspdf.jsPDF;
@@ -96,7 +102,7 @@ function ok(label, cond, detail) {
     window.slateProductionId = '11111111-2222-3333-4444-555555555555';
     window.slateRestoreProduction({
       production: { production_id: '11111111-2222-3333-4444-555555555555', title: 'Probe' },
-      breakdown: { scenes, title: 'Probe', character_breakdown: [],
+      breakdown: { scenes, title: 'Probe', slate_run_id: 'run-1', character_breakdown: [],
                    outline_schedule: [], production_elements: {} },
       schedule: schedule,
       call_sheets: callSheets
@@ -117,7 +123,13 @@ function ok(label, cond, detail) {
     } catch (e) { threw = e.message; }
 
     window.jspdf.jsPDF = Real;
-    return { threw, built, saved, posted, beacons, ga, callsheetSaid };
+    // Which sheet came back, and whether flipping the day swaps it.
+    const liveDay = () => {
+      const el = document.getElementById('wsDaySelect');
+      return el ? el.value : null;
+    };
+    return { threw, built, saved, posted, beacons, ga, callsheetSaid,
+             dayShown: liveDay() };
   });
 
   ok('all three exports run without throwing', !out.threw, out.threw);
@@ -139,14 +151,12 @@ function ok(label, cond, detail) {
        .test(APP),
      'it cannot be run offline: a call sheet is built by a network call');
 
-  // Worth knowing, and not a fault of this change: reopening a saved
-  // production hands slateRestoreProduction its call sheets and the
-  // function sets slateCallsheet to null, so the export button answers
-  // "Generate a call sheet first" for documents the server already holds.
-  ok('a reopened production has no call sheet to export',
-     /generate a call sheet first/i.test(out.callsheetSaid || ''),
-     'recorded as current behaviour, not endorsed: load.js returns the '
-     + 'saved call sheets and slateRestoreProduction discards them');
+  // Reopening a production used to discard the call sheets load.js had
+  // just returned, so the export button answered "Generate a call sheet
+  // first" for a document the server was holding. It now restores them.
+  ok('a reopened production CAN export its saved call sheet',
+     !/generate a call sheet first/i.test(out.callsheetSaid || ''),
+     out.callsheetSaid);
   ok('  ...as document_exported, not something else',
      out.posted.every(x => x.body.name === 'document_exported'));
   ok('  ...carrying the production they came from',
@@ -168,6 +178,81 @@ function ok(label, cond, detail) {
      out.ga.some(e => e.params && 'scenes' in e.params)
      && out.ga.some(e => e.params && 'shoot_days' in e.params),
      JSON.stringify(out.ga.map(e => Object.keys(e.params || {}))));
+
+  // ── The restore itself ──
+  //
+  // Restoring a call sheet is only safe because slateCallsheetOutOfDate()
+  // still does the work that discarding them was doing by brute force. The
+  // three things that have to hold: the day a unit starts on is the one
+  // shown, flipping the selector uses a saved sheet rather than rebuilding,
+  // and a sheet made against an older run is still refused at export.
+  console.log('\nReopening a production');
+  const restore = await page.evaluate(async (opts) => {
+    const mk = (runId) => ({
+      production: { production_id: '11111111-2222-3333-4444-555555555555', title: 'Probe' },
+      breakdown: { scenes: [{ scene_index: 1, scene_number: '12', story_day: '3',
+                              int_ext: 'INT', time_of_day: 'DAY', location: 'C', set: 'Y',
+                              description: 'x', cast: ['ADE'] },
+                            { scene_index: 2, scene_number: '48', story_day: '3',
+                              int_ext: 'EXT', time_of_day: 'DAY', location: 'M', set: 'S',
+                              description: 'y', cast: ['ADE'] }],
+                   title: 'Probe', slate_run_id: 'run-1', character_breakdown: [],
+                   outline_schedule: [], production_elements: {} },
+      schedule: { slate_run_id: 'run-1', schedule: [
+        { day: 2, scenes: [{ scene_index: 1 }] },
+        { day: 9, scenes: [{ scene_index: 2 }] } ] },
+      call_sheets: [
+        { day_number: 9, sheet: { shoot_day: 9, title: 'Probe', slate_run_id: runId,
+                                  scenes: [{ scene_index: 2 }], cast: [], crew: [] } },
+        { day_number: 2, sheet: { shoot_day: 2, title: 'Probe', slate_run_id: runId,
+                                  scenes: [{ scene_index: 1 }], cast: [], crew: [] } } ]
+    });
+
+    window.slateProductionId = '11111111-2222-3333-4444-555555555555';
+    window.slateRestoreProduction(mk('run-1'));
+
+    const sel = document.getElementById('wsDaySelect');
+    const firstDay = sel ? sel.value : null;
+    const panelHasSomething = (document.getElementById('wsCallsheetOut') || {}).innerHTML || '';
+
+    // Flip to the other saved day.
+    let swapped = null;
+    if (sel) {
+      sel.value = '9';
+      sel.dispatchEvent(new Event('change'));
+      swapped = (document.getElementById('wsCallsheetOut') || {}).innerHTML || '';
+    }
+
+    // A sheet from a different run must still be refused at export.
+    let staleSaid = null;
+    window.alert = function (m) { staleSaid = String(m); };
+    const Real = window.jspdf.jsPDF;
+    let builtAfterStale = 0;
+    window.jspdf.jsPDF = function () { builtAfterStale++; const i = new Real(...arguments);
+                                       i.save = function () { return i; }; return i; };
+    window.slateRestoreProduction(mk('run-OLD'));
+    await window.slateExportCallsheet();
+    window.jspdf.jsPDF = Real;
+
+    return { firstDay, panelFilled: panelHasSomething.length > 40,
+             swapped: (swapped || '').length > 40, swappedDiffers: swapped !== panelHasSomething,
+             staleSaid, builtAfterStale };
+  }, {});
+
+  ok('the lowest shoot day is the one shown', restore.firstDay === '2',
+     'a unit starts at day one, not at whichever row came back first: ' + restore.firstDay);
+  ok('  ...and it is rendered, not just held in a variable', restore.panelFilled,
+     'restoring the variable alone would leave the export button working '
+     + 'over a blank panel, which would send a document nobody had seen');
+  ok('changing the day shows the other saved sheet', restore.swapped
+     && restore.swappedDiffers,
+     'rebuilding is a network round trip for a document already held');
+
+  ok('a sheet from an older run is STILL refused at export',
+     /out of date/i.test(restore.staleSaid || ''), restore.staleSaid);
+  ok('  ...and no PDF is produced for it', restore.builtAfterStale === 0,
+     'this is the guard that makes restoring safe at all: a call sheet '
+     + 'that disagrees with the schedule sends a unit to the wrong place');
 
   await page.close(); await b.close(); srv.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
