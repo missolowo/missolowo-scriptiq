@@ -833,11 +833,11 @@
       Exports
     </a>
    -->
-      <a class="nav-item nav-step" href="#home" data-mod="scheduling" data-jump="wsScheduleOut">
+      <a class="nav-item nav-step" href="#home" data-mod="scheduling" data-jump="wsScheduleOut" data-needs-account>
       <svg viewBox="0 0 20 20" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path class="ac" d="M3 4.4h3.1M3 8.1h3.1M3 11.8h3.1M3 15.5h3.1" stroke-width="2"/><path d="M8.4 4.4h8.6M8.4 8.1h5.6M8.4 11.8h8.6M8.4 15.5h4.2"/></svg>
       Scheduling
     </a>
-    <a class="nav-item nav-step" href="#home" data-mod="callsheets" data-jump="wsCallsheetOut">
+    <a class="nav-item nav-step" href="#home" data-mod="callsheets" data-jump="wsCallsheetOut" data-needs-account>
       <svg viewBox="0 0 20 20" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4.6" y="2.4" width="10.8" height="15.2" rx="1.4"/><path d="M4.6 6.2h10.8" stroke-width="2.6"/><path d="M7 10h6M7 13.2h3.8"/></svg>
       Call Sheets
     </a>
@@ -877,7 +877,7 @@
         <svg viewBox="0 0 20 20" fill="none" stroke-width="1.5"><path d="M4 10.5 8 14.5 16 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         Engine Check
       </a>
-      <a class="nav-item" style="padding-left:0" href="#logout">
+      <a class="nav-item" style="padding-left:0" href="#logout" data-needs-account>
         <svg viewBox="0 0 20 20" fill="none" stroke-width="1.5"><rect x="4" y="3" width="8" height="14" rx="1"/><path d="M11 10h6M14 7l3 3-3 3" stroke-linecap="round" stroke-linejoin="round"/></svg>
         Log Out
       </a>
@@ -1607,6 +1607,38 @@
         }
         if (raw && typeof slateRenderResumeOffer === 'function') slateRenderResumeOffer();
         slateRenderSettings();
+        slateGateNav(!!raw);
+      }
+
+      // ── Doors that open onto nothing ──
+      //
+      // The sidebar was static, so somebody who had never signed in was
+      // offered Log Out — and clicking it asked "Log out of Missolowo Slate?",
+      // which is a strange first question from a tool you are deciding
+      // whether to trust with an unreleased screenplay.
+      //
+      // Scheduling and Call Sheets are the other two. They are not views:
+      // they scroll to a document inside the workspace, and signed out there
+      // is no workspace and no document, so clicking them did nothing
+      // whatsoever — no movement, not even the note that explains when a jump
+      // target is not reachable yet. A control that answers a click with
+      // silence reads as broken, and the one place Slate cannot afford to
+      // read as broken is the screen where 28 of 77 accounts stopped.
+      //
+      // Only these three. Everything else was already honest and is left
+      // alone: Productions says it needs a sign-in, Settings says plainly
+      // that nobody is signed in, Billing loads real prices from an endpoint
+      // that needs no account and its buy buttons open the sign-in box, and
+      // Production Center, Roadmap and Help are worth reading before signing
+      // up. Hiding those would be hiding the reasons to join.
+      //
+      // Engine Check is deliberately untouched — it has its own admin rule,
+      // and a second hand on the same switch is how one of them gets lost.
+      function slateGateNav(signedIn) {
+        var items = document.querySelectorAll('.nav-item[data-needs-account]');
+        for (var i = 0; i < items.length; i++) {
+          items[i].style.display = signedIn ? '' : 'none';
+        }
       }
 
       // ── The account, on the Settings view ──
