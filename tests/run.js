@@ -147,6 +147,7 @@ console.log('  node tests/continuity-pdf-browser.js  the carry table, actually d
 console.log('  node tests/rating-browser.js  the rating card and its consent box, driven');
 console.log('  node tests/sample-beacon-browser.js  clicking a sample is recorded, and still opens');
 console.log('  node tests/export-record-browser.js  a document leaving for set is recorded');
+console.log('  node tests/correct-breakdown-browser.js  correcting what Slate got wrong');
 console.log('  node tests/footer-width.js    the page footer still fits on the page (needs jspdf)');
 console.log('  node tests/slugline-width.js  a slugline wraps rather than running off the page (needs jspdf)');
 process.exit(failed ? 1 : 0);

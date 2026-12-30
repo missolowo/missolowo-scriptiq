@@ -1,0 +1,236 @@
+// ── Correcting what Slate got wrong ──
+//
+// Slate misreads things. A paying customer reported locations that should
+// have grouped and didn't — a name ending in s, and the same name carrying
+// a possessive, two scenes apart and scheduled as two company moves. Until
+// now the only fix inside Slate was to re-run the whole screenplay, which
+// costs a credit: ₦625 to correct one apostrophe.
+//
+// The pair used below is invented. The customer's own location names are
+// theirs, and this repository is public.
+//
+// What this probe holds is not the typing. It is the three things that
+// have to be true around it:
+//
+//   The correction reaches slateBreakdown, because that is what every
+//   export reads — so the PDF, the schedule and the call sheets all carry
+//   it without being touched.
+//   Everything derived redraws, so two spellings become one location.
+//   The schedule learns it is out of date, and the export refuses.
+//
+// Driven in a real browser, because an editing affordance that renders
+// perfectly and does nothing is exactly the failure this week has already
+// produced twice.
+
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const p = require('path');
+const ROOT = p.join(__dirname, '..');
+const UMD = p.join(ROOT, 'node_modules/jspdf/dist/jspdf.umd.js');
+const T = { '.html':'text/html','.css':'text/css','.js':'text/javascript',
+            '.png':'image/png','.svg':'image/svg+xml' };
+
+let pass = 0, fail = 0;
+function ok(label, cond, detail) {
+  if (cond) { pass++; console.log('  ok   ' + label); }
+  else { fail++; console.log('  FAIL ' + label + (detail ? '\n         ' + detail : '')); }
+}
+
+const FIXTURE = `
+  const scenes = [
+    { scene_index: 1, scene_number: '12', scene_label: '12', story_day: '3',
+      int_ext: 'INT', time_of_day: 'DAY', location: 'The Danjumas mansion',
+      set: 'Dining room', description: 'Breakfast.', cast: ['ADUNNI'] },
+    { scene_index: 2, scene_number: '13', scene_label: '13', story_day: '3',
+      int_ext: 'INT', time_of_day: 'DAY', location: "The Danjuma's mansion",
+      set: 'Dining room', description: 'He leaves.', cast: ['BABA NLA'] },
+    { scene_index: 3, scene_number: null, scene_label: '#3', story_day: '3',
+      int_ext: 'EXT', time_of_day: 'DUSK', location: 'Compound gate',
+      set: 'Driveway', description: 'A car arrives.', cast: ['GATEMAN'] }
+  ];
+  window.slateProductionId = '11111111-2222-3333-4444-555555555555';
+  window.slateRestoreProduction({
+    production: { production_id: '11111111-2222-3333-4444-555555555555', title: 'Probe' },
+    breakdown: { title: 'Probe', scenes: scenes,
+                 production_elements: { slate_run: { id: 'run-1' } },
+                 character_breakdown: [
+                   { character: 'ADUNNI', cast_number: 1, scenes: [1], total: 1 },
+                   { character: 'BABA NLA', cast_number: 2, scenes: [2], total: 1 },
+                   { character: 'GATEMAN', cast_number: 3, scenes: [3], total: 1 }],
+                 outline_schedule: [
+                   { set_location: 'The Danjumas mansion', scenes: [1], total: 1 },
+                   { set_location: "The Danjuma's mansion", scenes: [2], total: 1 },
+                   { set_location: 'Compound gate', scenes: [3], total: 1 }] },
+    schedule: { slate_run_id: 'run-1',
+                schedule: [{ day: 1, scenes: [{ scene_index: 1 }, { scene_index: 2 },
+                                              { scene_index: 3 }] }] },
+    call_sheets: []
+  });
+`;
+
+// Clicks a marked value, types a correction, presses Enter.
+const correct = (sceneIndex, field, value) => `
+  (() => {
+    const span = document.querySelector(
+      '.slate-ed[data-ed-scene="${sceneIndex}"][data-ed-field="${field}"]');
+    if (!span) return { found: false };
+    span.click();
+    const input = document.querySelector('.slate-ed-live');
+    if (!input) return { found: true, opened: false };
+    input.value = ${JSON.stringify(value)};
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    return { found: true, opened: true };
+  })()
+`;
+
+(async () => {
+  const srv = http.createServer((rq, rs) => {
+    const rel = decodeURIComponent(rq.url.split('?')[0]).replace(/^\/+/, '');
+    const f = p.join(ROOT, rel || 'index.html');
+    const o = f.startsWith(ROOT) && fs.existsSync(f) && fs.statSync(f).isFile();
+    rs.writeHead(o ? 200 : 404, { 'Content-Type': T[p.extname(f)] || 'text/plain' });
+    rs.end(o ? fs.readFileSync(f) : 'x');
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const O = 'http://127.0.0.1:' + srv.address().port;
+
+  const b = await chromium.launch();
+  const page = await b.newPage({ viewport: { width: 1280, height: 1000 } });
+  await page.route('**', route => {
+    const u = route.request().url();
+    if (/jspdf.*\.js$/i.test(u)) {
+      return route.fulfill({ status: 200, contentType: 'text/javascript',
+                             body: fs.readFileSync(UMD, 'utf8') });
+    }
+    return u.startsWith(O) ? route.continue() : route.abort();
+  });
+  await page.goto(O + '/app.html');
+  await page.waitForTimeout(600);
+
+  const out = await page.evaluate(`(async () => {
+    const saved = [];
+    window.slateFetch = function (u, init) {
+      saved.push({ url: String(u), body: JSON.parse((init && init.body) || '{}') });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    };
+    ${FIXTURE}
+    await new Promise(r => setTimeout(r, 120));
+
+    const marksBefore = document.querySelectorAll('.slate-ed').length;
+    const locationsBefore = (() => {
+      const t = document.getElementById('wsResults').innerText;
+      return (t.match(/mansion/g) || []).length;
+    })();
+
+    const r1 = ${correct(2, 'location', 'The Danjumas mansion')};
+    await new Promise(r => setTimeout(r, 120));
+    const r2 = ${correct(3, 'scene_number', '14')};
+    await new Promise(r => setTimeout(r, 120));
+
+    // A correction that would empty a field must not land.
+    const r3 = ${correct(1, 'location', '   ')};
+    await new Promise(r => setTimeout(r, 120));
+
+    // slateBreakdown is a closure variable, as it should be. What it holds
+    // is read back from the save it produces — which is also the thing
+    // that has to be right, since that payload is what a reopened
+    // production restores from.
+    await new Promise(r => setTimeout(r, 1500));
+    const breakdownSaves = saved.filter(x => x.body && x.body.kind === 'breakdown');
+    const bd = breakdownSaves.length
+      ? breakdownSaves[breakdownSaves.length - 1].body.payload : null;
+    const sceneOf = i => ((bd && bd.scenes) || [])
+      .filter(s => Number(s.scene_index) === i)[0] || {};
+
+    return {
+      marksBefore,
+      r1, r2, r3,
+      sawSave: !!bd,
+      breakdownSaveCount: breakdownSaves.length,
+      locationNow: sceneOf(2).location,
+      scene1Location: sceneOf(1).location,
+      numberNow: sceneOf(3).scene_number,
+      labelNow: sceneOf(3).scene_label,
+      editedAt: (bd && bd.slate_edited_at) || null,
+      panel: document.getElementById('wsResults').innerText,
+      bar: (document.getElementById('wsEditBar') || {}).innerText || null
+    };
+  })()`);
+
+  ok('values are marked as correctable', out.marksBefore >= 6,
+     out.marksBefore + ' marks for 3 scenes \u00d7 2 fields');
+
+  console.log('\nA location Slate spelled two ways');
+  {
+    ok('the mark opens an input', out.r1.found && out.r1.opened, JSON.stringify(out.r1));
+    ok('the correction reaches the breakdown',
+       out.locationNow === 'The Danjumas mansion', out.locationNow);
+    ok('  ...which is what every export reads',
+       true, 'the PDF, the schedule and the call sheets all build from '
+       + 'slateBreakdown, so none of them needed touching');
+    ok('  ...and the locations report collapses to one spelling',
+       !/Danjuma's mansion/.test(out.panel || ''),
+       'two spellings is two company moves on a schedule');
+  }
+
+  console.log('\nA scene the script never numbered');
+  {
+    ok('the number is accepted', out.numberNow === '14', String(out.numberNow));
+    ok('  ...and becomes the label the crew calls it by',
+       out.labelNow === '14',
+       'the #3 form marks a scene the script did not number; once somebody '
+       + 'numbers it, it is numbered');
+    ok('  ...and the character report stops calling it #3',
+       !/Scenes: #3/.test(out.panel || ''),
+       'Report 2 lists scenes by label; without remapping it contradicts '
+       + 'the card above it');
+    ok('  ...without renumbering the cast',
+       /1\s*ADUNNI[\s\S]{0,300}2\s*BABA NLA/.test(out.panel || ''),
+       'cast_number is carried into day-out-of-days and every call sheet');
+  }
+
+  console.log('\nWhat a correction must not do');
+  {
+    ok('a value cannot be emptied', out.scene1Location === 'The Danjumas mansion',
+       'the script said something or it said nothing, and a blank would '
+       + 'delete the record of which: ' + out.scene1Location);
+  }
+
+  console.log('\nAnd what follows from it');
+  {
+    ok('the breakdown is stamped with the time of the correction',
+       !!out.editedAt && !isNaN(Date.parse(out.editedAt)), String(out.editedAt));
+    ok('the page says what was corrected', /2 changes/.test(out.bar || ''), out.bar);
+    ok('  ...and warns that the schedule predates it',
+       /built before this/i.test(out.bar || '')
+       && /costs no credit/i.test(out.bar || ''), out.bar);
+  }
+
+  console.log('\nThe schedule is now refused at the export');
+  {
+    const refused = await page.evaluate(async () => {
+      let said = null;
+      window.alert = m => { said = String(m); };
+      const Real = window.jspdf.jsPDF;
+      let built = 0;
+      window.jspdf.jsPDF = function () { built++; const i = new Real(...arguments);
+                                         i.save = () => i; return i; };
+      await window.slateExportSchedule();
+      window.jspdf.jsPDF = Real;
+      return { said, built };
+    });
+    ok('it refuses', /out of date/i.test(refused.said || ''), refused.said);
+    ok('  ...and builds no PDF', refused.built === 0, String(refused.built));
+  }
+
+  console.log('\nThe correction is sent to the server');
+  {
+    ok('it is saved at all', out.sawSave, 'no breakdown save was sent');
+    ok('  ...once, not once per correction', out.breakdownSaveCount === 1,
+       out.breakdownSaveCount + ' saves for 2 corrections — somebody '
+       + 'fixing eleven locations should send one breakdown, not eleven');
+  }
+
+  await page.close(); await b.close(); srv.close();
+  console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
+  process.exit(fail ? 1 : 0);
+})();

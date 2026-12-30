@@ -252,7 +252,13 @@ console.log('\nIt runs where it has to, and before the save');
 {
   const merge = APP.indexOf('slateAdoptRunStamp(slateBreakdown);');
   const call = APP.indexOf('await slateInferStoryDays(slateBreakdown);');
-  const save = APP.indexOf("await slateSave('breakdown'");
+  // The FIRST breakdown save after the story-day call, not the first in
+  // the file. A second save site now exists — slatePersistBreakdownEdit,
+  // which writes a filmmaker's correction — and it sits earlier in
+  // app.html, so a plain indexOf found that one and reported the pass as
+  // running after the save. The behaviour was right; the locator was
+  // ambiguous.
+  const save = APP.indexOf("await slateSave('breakdown'", call);
 
   ok('after the merge', call > merge,
      'the breakdown reads in four-scene chunks, and a chunk cannot know '

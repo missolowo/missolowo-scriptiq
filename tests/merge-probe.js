@@ -1000,5 +1000,69 @@ console.log('\nThe restored-scene note counts what needs acting on');
      'shouting in warning colour while saying "nothing to check" is the same lie twice');
 }
 
+// ── The second copy of the locations logic ──
+//
+// Reports 2 and 3 are computed once here and stored on the breakdown. When
+// a filmmaker corrects a scene's location, the stored report would go on
+// listing the spelling they just fixed — contradicting the scene card
+// directly above it on the same page.
+//
+// slateRebuildLocations re-derives Report 3 from the scenes. It is a
+// second copy of the grouping in this function, which is a cost; the
+// alternative was surgery on the function 146 assertions stand on, to save
+// twenty lines. So the two are held level here instead: anything the merge
+// produces, the rebuild must reproduce exactly from the same scenes.
+{
+  const { sandbox: __build } = require('./extract.js');
+  const rebuild = __build('slateRebuildLocations').slateRebuildLocations;
+
+  const cases = [
+    ['two spellings of one place', [
+      { scene_index: 1, scene_label: '1', location: 'The Danjumas mansion' },
+      { scene_index: 2, scene_label: '2', location: "The Danjuma's mansion" },
+      { scene_index: 3, scene_label: '3', location: 'Compound gate' }]],
+    ['a scene the script never placed', [
+      { scene_index: 1, scene_label: '1', location: 'Market' },
+      { scene_index: 2, scene_label: '2', location: '' },
+      { scene_index: 3, scene_label: '3', location: '   ' }]],
+    ['one place, many scenes', [
+      { scene_index: 1, scene_label: '1', location: 'Kitchen' },
+      { scene_index: 2, scene_label: '2', location: 'KITCHEN' },
+      { scene_index: 3, scene_label: '3', location: 'kitchen' },
+      { scene_index: 4, scene_label: '4', location: 'Yard' }]],
+    ['word order, which the merge folds', [
+      { scene_index: 1, scene_label: '1', location: 'Bar and Grill' },
+      { scene_index: 2, scene_label: '2', location: 'Grill and Bar' }]],
+    ['nothing placed at all', [
+      { scene_index: 1, scene_label: '1', location: '' },
+      { scene_index: 2, scene_label: '2', location: '' }]]
+  ];
+
+  for (const [label, scenes] of cases) {
+    const viaMerge = merge([{ scenes: JSON.parse(JSON.stringify(scenes)) }]);
+    const holder = { scenes: JSON.parse(JSON.stringify(viaMerge.scenes)) };
+    rebuild(holder);
+    ok('rebuild matches the merge \u2014 ' + label,
+       JSON.stringify(holder.outline_schedule)
+         === JSON.stringify(viaMerge.outline_schedule),
+       'merge:   ' + JSON.stringify(viaMerge.outline_schedule)
+       + '\n         rebuild: ' + JSON.stringify(holder.outline_schedule));
+  }
+
+  // And the thing it exists to do.
+  const scenes = [
+    { scene_index: 1, scene_label: '1', location: 'The Danjumas mansion' },
+    { scene_index: 2, scene_label: '2', location: "The Danjuma's mansion" }
+  ];
+  const bd = merge([{ scenes: JSON.parse(JSON.stringify(scenes)) }]);
+  ok('two spellings start as two locations', bd.outline_schedule.length === 2,
+     JSON.stringify(bd.outline_schedule.map(l => l.set_location)));
+  bd.scenes[1].location = 'The Danjumas mansion';
+  rebuild(bd);
+  ok('  ...and become one once the spelling is corrected',
+     bd.outline_schedule.length === 1 && bd.outline_schedule[0].total === 2,
+     JSON.stringify(bd.outline_schedule));
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
 process.exit(fail ? 1 : 0);

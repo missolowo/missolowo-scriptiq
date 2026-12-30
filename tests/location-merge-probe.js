@@ -98,9 +98,9 @@ console.log('\nEverything the key did before, it still does');
 console.log('\nA gap this does NOT close, recorded so it stays visible');
 {
   // The example SHE wrote on 9 December, and it still does not merge:
-  //   The Williams mansion   -> thewilliamsmansion
-  //   The William's mansion  -> thewilliammansion
-  // The apostrophe-s is stripped as a possessive; the bare s on "Williams"
+  //   The Danjumas mansion   -> thedanjumasmansion
+  //   The Danjuma's mansion  -> thedanjumamansion
+  // The apostrophe-s is stripped as a possessive; the bare s on "Danjumas"
   // is not, and there is no safe way to strip it in the key. Any rule that
   // drops a trailing s turns Lagos into Lago, Bus into Bu and Gas into Ga —
   // unacceptable in a product built for Nigerian filmmakers.
@@ -109,8 +109,8 @@ console.log('\nA gap this does NOT close, recorded so it stays visible');
   // map that merges two keys differing by exactly one trailing s. That is a
   // separate change with its own risks, and it is a decision for the founder
   // rather than something to slip in here.
-  ok('the Williams pair still keys apart, and this records it',
-     !merges('The Williams mansion', "The William's mansion"),
+  ok('the Danjuma pair still keys apart, and this records it',
+     !merges('The Danjumas mansion', "The Danjuma's mansion"),
      'if this fails the gap was closed — turn this into a same() and delete this note');
 }
 

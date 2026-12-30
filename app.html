@@ -449,6 +449,43 @@
      The wash comes from the top left, where the question is, and falls away
      before it reaches the inputs — a page is lit from a key, not evenly,
      which is the whole principle the Workspace interior was built on. */
+  /* ── Correcting a value ──────────────────────────────────────────────
+     Always visible, never loud. A production manager on a phone has no
+     hover, so the page has to say what can be changed without being
+     poked; and ninety scenes of input boxes would read as a form, when
+     this is a document that admits it can be corrected. */
+  .slate-ed {
+    border-bottom: 1px dashed rgba(212,166,74,0.42);
+    cursor: text; padding-bottom: 1px;
+    transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
+  }
+  .slate-ed:hover { border-bottom-color: var(--gold); background: var(--gold-tint); }
+  .slate-ed-live {
+    background: var(--ink-0, #0E0F12); border: 1px solid var(--gold);
+    border-radius: var(--r-control, 4px); padding: 2px 8px;
+    color: var(--paper); font: inherit; outline: none;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,.5), 0 0 0 3px rgba(212,166,74,.12);
+  }
+
+  /* A receipt, not an invitation: it appears only once something has been
+     corrected. */
+  .ws-edit-bar {
+    position: sticky; top: 0; z-index: 5;
+    display: flex; gap: var(--s-4, 16px); align-items: center; flex-wrap: wrap;
+    margin: 0 0 var(--s-5, 20px); padding: 10px var(--s-4, 16px);
+    border: 1px solid var(--line-1); border-left: 2px solid var(--gold);
+    border-radius: var(--r-card, 8px);
+    background: linear-gradient(180deg, rgba(244,239,230,.03), transparent), var(--ink-2);
+    box-shadow: var(--lift-panel);
+    font-size: var(--t-small, 0.8125rem); color: var(--text-2);
+  }
+  .ws-edit-bar b { color: var(--paper); font-weight: 600; }
+  .ws-edit-tag {
+    font-family: var(--font-data); font-size: 10px; letter-spacing: .2em;
+    text-transform: uppercase; color: var(--gold);
+  }
+  .ws-edit-warn { margin-left: auto; color: var(--warn, #C97E3D); }
+
   .rate-card {
     position: relative;
     background:
@@ -4258,10 +4295,16 @@
         // groups shoot days by location. A unit gets sent to the same room on
         // two separate days, and the producer pays for the second trip.
         //
-        // This was her own request, sent on 9 December: group similar
-        // locations. The spelling half was built and works — "The Williams
-        // mansion" and "The William's mansion" already merge. Word order was
-        // never covered, and it is the half that caught her own script.
+        // This was a customer request, sent on 9 December: group similar
+        // locations.
+        //
+        // The spelling half is NOT done, whatever an earlier version of
+        // this comment claimed. A name ending in s and the same name with
+        // a possessive apostrophe still key apart, because stripping a
+        // trailing possessive turns Lagos into Lago. That claim was
+        // asserted here without being tested, and it was wrong; the gap is
+        // recorded in location-merge-probe. Word order is the half that
+        // was built, and it is the one that caught the reported script.
         //
         // Only when a joining word is present, which is the whole guard. The
         // obvious fix is to sort EVERY location's words, and it is wrong:
@@ -6067,9 +6110,28 @@
         merged.character_breakdown.forEach(function (c) { slateCanonCast[slateCastKey(c.character)] = c.character; });
         // The unplaced group is not a place, so it must not become the
         // canonical spelling of anything.
+        // ── Keyed the same way the report grouped, or the two disagree ──
+        //
+        // This used slateKey while the grouping above used
+        // slateLocationKey, and the two take a different view of the same
+        // words. slateKey folds a name ending in s together with the same
+        // name carrying a possessive; slateLocationKey keeps them apart,
+        // because
+        // stripping a trailing possessive turns Lagos into Lago.
+        //
+        // The result was a breakdown that argued with itself: every scene
+        // card rewritten to ONE spelling, while Report 3 below them still
+        // listed TWO locations with one scene each. A reader cannot tell
+        // which half to believe, and it is the exact pair a paying customer
+        // reported on 9 December.
+        //
+        // Whether those two should be one location is a separate question
+        // and a known gap — the possessive is not safely strippable. What
+        // is fixed here is that the scenes and the report now give the same
+        // answer, whatever that answer is.
         merged.outline_schedule.forEach(function (l) {
           if (l.no_location) return;
-          slateCanonLoc[slateKey(l.set_location)] = l.set_location;
+          slateCanonLoc[slateLocationKey(l.set_location)] = l.set_location;
         });
         merged.scenes.forEach(function (s) {
           if (Array.isArray(s.cast)) {
@@ -6084,7 +6146,7 @@
               return true;
             });
           }
-          var lk = slateKey(s.location || '');
+          var lk = slateLocationKey(s.location || '');
           if (lk && slateCanonLoc[lk]) s.location = slateCanonLoc[lk];
         });
 
@@ -7018,7 +7080,274 @@
           + '">' + note + '</div>';
       }
 
+      // ── The locations report, re-derived after a correction ──
+      //
+      // Reports 2 and 3 are COMPUTED ONCE, by mergeBreakdownChunks, and
+      // then stored on the breakdown. So correcting a scene's location
+      // fixed the scene and left Report 3 still listing both spellings,
+      // contradicting the card directly above it on the same page. A
+      // document that argues with itself is worse than one that is simply
+      // wrong, because the reader cannot tell which half to believe.
+      //
+      // This re-derives only the locations report, and only from the
+      // scenes. Not the character report: cast numbers there are assigned
+      // by order and are carried into day-out-of-days, call sheets and
+      // every crew list, so renumbering them because somebody fixed a
+      // location would be a far worse cure than the disease. Cast is not
+      // editable yet for the same reason.
+      //
+      // It is a second copy of logic that lives in mergeBreakdownChunks,
+      // which is a cost. The alternative was surgery on the function that
+      // 146 assertions stand on, to save twenty lines. So the two are held
+      // level by a probe instead: build a breakdown through the merge, run
+      // this over the same scenes, and require the results to match. If
+      // they ever drift, that fails.
+      function slateRebuildLocations(bd) {
+        if (!bd || !Array.isArray(bd.scenes)) return;
+        var locMap = {};
+
+        bd.scenes.forEach(function (s) {
+          if (!s) return;
+          var label = s.scene_label;
+          var loc = String(s.location || '').trim();
+          if (loc) {
+            var lk = slateLocationKey(loc);
+            if (!locMap[lk]) locMap[lk] = { set_location: loc, scenes: [] };
+            else locMap[lk].set_location = slateBetterLabel(locMap[lk].set_location, loc);
+            if (locMap[lk].scenes.indexOf(label) < 0) locMap[lk].scenes.push(label);
+          } else {
+            if (!locMap[SLATE_NO_LOCATION_KEY]) {
+              locMap[SLATE_NO_LOCATION_KEY] =
+                { set_location: 'Location not specified in script', scenes: [] };
+            }
+            if (locMap[SLATE_NO_LOCATION_KEY].scenes.indexOf(label) < 0) {
+              locMap[SLATE_NO_LOCATION_KEY].scenes.push(label);
+            }
+          }
+        });
+
+        bd.outline_schedule = Object.keys(locMap).map(function (k) {
+          var l = locMap[k];
+          var noLoc = (k === SLATE_NO_LOCATION_KEY);
+          return {
+            set_location: noLoc ? l.set_location : slateTitleCase(l.set_location),
+            scenes: l.scenes,
+            total: l.scenes.length,
+            no_location: noLoc || undefined
+          };
+        }).sort(function (a, b) {
+          if (a.no_location && !b.no_location) return 1;
+          if (b.no_location && !a.no_location) return -1;
+          return b.total - a.total;
+        });
+      }
+
+      // ── What the page says while corrections are being made ──
+      //
+      // Quiet, and it only appears once something has actually been
+      // corrected. A bar inviting people to edit would be a feature
+      // announcement; this is a receipt.
+      function slateShowEditState() {
+        var panel = document.getElementById('wsResults');
+        if (!panel || !slateEditCount) return;
+        var bar = document.getElementById('wsEditBar');
+        if (!bar) {
+          bar = document.createElement('div');
+          bar.id = 'wsEditBar';
+          bar.className = 'ws-edit-bar';
+          panel.insertBefore(bar, panel.firstChild);
+        }
+        bar.innerHTML =
+          '<span class="ws-edit-tag">Corrected</span>'
+          + '<span><b>' + slateEditCount + '</b> '
+          + (slateEditCount === 1 ? 'change' : 'changes')
+          + ' \u2014 saved as you type</span>'
+          + (slateScheduleOutOfDate()
+              ? '<span class="ws-edit-warn">The shooting schedule was built before '
+                + 'this. Rebuilding costs no credit.</span>'
+              : '');
+      }
+
+      // ── Correcting a value, and what follows from it ──
+      //
+      // One click turns the marked value into an input. Enter or clicking
+      // away commits it; Escape abandons it. Nothing is a form, nothing is
+      // a modal, and there is no Save button — a Save somebody did not
+      // press is the correction they thought they had made.
+      //
+      // On commit the value goes into slateBreakdown, which is what every
+      // export reads, so the breakdown PDF, the schedule and the call
+      // sheets all carry the correction without any of them being touched.
+      function slateCommitEdit(sceneIndex, field, value) {
+        if (!slateBreakdown || !Array.isArray(slateBreakdown.scenes)) return false;
+        var scene = slateBreakdown.scenes.filter(function (sc) {
+          return sc && Number(sc.scene_index) === Number(sceneIndex);
+        })[0];
+        if (!scene) return false;
+
+        var next = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+        var was = String(scene[field] == null ? '' : scene[field]);
+        if (next === was) return false;
+
+        // A location or a scene number emptied is not a correction. The
+        // script said something or it said nothing; a blank here would
+        // delete the only record of which it was.
+        if (!next) return false;
+
+        scene[field] = next;
+
+        // A scene number typed by an AD is the number the crew will call
+        // it by, so it becomes the label too. The "#4" form marks a scene
+        // the script never numbered; once somebody numbers it, it is
+        // numbered, and the unnumbered count should fall.
+        var wasLabel = scene.scene_label;
+        if (field === 'scene_number') scene.scene_label = next;
+
+        // ── The character report refers to scenes by label ──
+        //
+        // Numbering a scene the script left blank changes what the crew
+        // calls it, from "#3" to "14". Report 2 lists each character's
+        // scenes by that label, so without this it goes on saying GATEMAN
+        // is in scene #3 while the card above says 14 — the same
+        // contradiction the locations report had, one report over.
+        //
+        // Only the LABELS are remapped. cast_number is assigned by order
+        // and is carried into day-out-of-days, call sheets and every crew
+        // list; rebuilding the character report because somebody numbered
+        // a scene would renumber the cast, which is a far worse cure.
+        if (field === 'scene_number' && wasLabel && wasLabel !== next
+            && Array.isArray(slateBreakdown.character_breakdown)) {
+          slateBreakdown.character_breakdown.forEach(function (c) {
+            if (!c || !Array.isArray(c.scenes)) return;
+            c.scenes = c.scenes.map(function (l) {
+              return String(l) === String(wasLabel) ? next : l;
+            });
+          });
+        }
+
+        // Report 3 is stored, not derived at render time, so it has to be
+        // re-derived or it will go on listing the spelling just corrected.
+        if (field === 'location' || field === 'scene_number') {
+          slateRebuildLocations(slateBreakdown);
+        }
+
+        // ── The mark that keeps the other documents honest ──
+        // A schedule built before this correction is now wrong about it.
+        // slateScheduleOutOfDate() reads this stamp, the export refuses,
+        // and the filmmaker is told to rebuild — which costs no credit.
+        slateBreakdown.slate_edited_at = new Date().toISOString();
+
+        slateEditCount++;
+        slatePersistBreakdownEdit();
+        return true;
+      }
+
+      var slateEditCount = 0;
+      var slateEditTimer = null;
+
+      // Debounced, because somebody correcting eleven locations should send
+      // one breakdown, not eleven. The same shape as the production-details
+      // write: the change is in hand immediately, the upload follows.
+      function slatePersistBreakdownEdit() {
+        if (slateEditTimer) clearTimeout(slateEditTimer);
+        slateEditTimer = setTimeout(async function () {
+          slateEditTimer = null;
+          var id = window.slateProductionId || null;
+          if (!id || id === 'unsaved' || !slateBreakdown) return;
+          try {
+            await slateSave('breakdown', {
+              kind: 'breakdown',
+              production_id: id,
+              payload: slateBreakdown
+            }, { quiet: true, label: 'correction' });
+          } catch (e) {
+            // Left for the next edit to carry. The correction is already
+            // on screen and in every document that reads slateBreakdown;
+            // what failed is only the copy on the server.
+          }
+        }, 1200);
+      }
+
+      // One handler for the whole results panel, bound once. The panel is
+      // rebuilt on every render, so a handler per span would stack up and
+      // a handler bound per render would fire as many times as the page
+      // had been drawn.
+      function slateBindEditing() {
+        var panel = document.getElementById('wsResults');
+        if (!panel || panel.dataset.edBound === '1') return;
+        panel.dataset.edBound = '1';
+
+        panel.addEventListener('click', function (e) {
+          var span = e.target.closest ? e.target.closest('.slate-ed') : null;
+          if (!span || span.dataset.edLive === '1') return;
+
+          var input = document.createElement('input');
+          input.type = 'text';
+          input.className = 'slate-ed-live';
+          input.value = span.getAttribute('data-ed-value') || '';
+          input.size = Math.max(8, Math.min(40, (input.value.length || 8) + 2));
+          var field = span.getAttribute('data-ed-field');
+          var idx = span.getAttribute('data-ed-scene');
+          span.dataset.edLive = '1';
+          span.replaceWith(input);
+          input.focus();
+          input.select();
+
+          var done = false;
+          function finish(keep) {
+            if (done) return;
+            done = true;
+            var changed = keep && slateCommitEdit(idx, field, input.value);
+            if (changed) {
+              // Everything derived redraws: the locations report collapses
+              // two spellings into one, the character report follows, and
+              // the schedule learns it is out of date.
+              var y = window.scrollY;
+              renderWorkspaceResults(slateBreakdown, null, { complete: true });
+              window.scrollTo(0, y);
+              slateShowEditState();
+            } else {
+              renderWorkspaceResults(slateBreakdown, null, { complete: true });
+            }
+          }
+          input.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter') { ev.preventDefault(); finish(true); }
+            else if (ev.key === 'Escape') { ev.preventDefault(); finish(false); }
+          });
+          input.addEventListener('blur', function () { finish(true); });
+        });
+      }
+
+      // ── A value a filmmaker can correct ──
+      //
+      // Slate gets things wrong, and until now the only way to fix one was
+      // to re-run the whole screenplay — which costs a credit. Correcting a
+      // location Slate misread should not cost ₦625.
+      //
+      // The mark is always visible rather than appearing on hover: a
+      // production manager on a phone has no hover, and the page should
+      // say what can be changed without being poked. It stays a dashed
+      // underline rather than a box because ninety scenes of input boxes
+      // would read as a form, and this is a document.
+      function slateEdSpan(scene, field, shown) {
+        if (!scene || scene.scene_index === undefined || scene.scene_index === null) {
+          return slateEscapeHtml(shown);
+        }
+        var raw = scene[field];
+        // The placeholder is what the page says when the script said
+        // nothing; it is not a value, and editing must start from empty
+        // rather than from our apology.
+        var value = (raw === undefined || raw === null) ? '' : String(raw);
+        return '<span class="slate-ed" data-ed-scene="' + Number(scene.scene_index) + '"'
+          + ' data-ed-field="' + field + '"'
+          + ' data-ed-value="' + slateEscapeHtml(value) + '"'
+          + ' title="Click to correct">' + slateEscapeHtml(shown) + '</span>';
+      }
+
       function renderWorkspaceResults(data, partial, streaming) {
+        // Bound once, after the panel exists. See slateBindEditing.
+        setTimeout(slateBindEditing, 0);
+        setTimeout(slateShowEditState, 0);
         var box = document.getElementById('wsResults');
         if (!box) return;
         var scenes = data.scenes || [];
@@ -7067,7 +7396,23 @@
           // is caution and red is an error — none of those mean "another time".
           var slateOther = s.slate_time_frame === 'other';
           return '<div style="padding:14px 16px;margin-bottom:8px;background:' + (slateOther ? 'rgba(139,125,216,0.07)' : 'var(--ink-2,#1B1D22)') + ';border:1px solid ' + (slateOther ? 'rgba(139,125,216,0.32)' : 'var(--line-1,#2E323A)') + ';border-left:' + (slateOther ? '3px solid #8B7DD8' : '1px solid var(--line-1,#2E323A)') + ';border-radius:8px">'
-            + '<div style="font-family:monospace;color:var(--gold,#D4A64A);font-size:15px;font-weight:600">' + (s.scene_label || (s.scene_number == null ? '—' : String(s.scene_number))) + ' &nbsp;<span style="color:var(--paper,#F4EFE6);font-family:inherit;font-size:13px">' + (s.int_ext || '—') + '. ' + (s.location || s.set_location || 'Location not specified in script') + ' — ' + (s.time_of_day || '—') + '</span>'
+            // ── The heading, in parts ──
+            //
+            // It used to be one string. Two of its pieces are the ones
+            // filmmakers correct — the scene number the script never gave,
+            // and the location that came back spelled two ways and so
+            // scheduled as two moves — so each is its own span, carrying
+            // which scene and which field it stands for. INT/EXT and the
+            // time of day are left as text: nobody has asked, and every
+            // editable field is one more thing to get wrong.
+            + '<div style="font-family:monospace;color:var(--gold,#D4A64A);font-size:15px;font-weight:600">'
+              + slateEdSpan(s, 'scene_number',
+                  (s.scene_label || (s.scene_number == null ? '—' : String(s.scene_number))))
+              + ' &nbsp;<span style="color:var(--paper,#F4EFE6);font-family:inherit;font-size:13px">'
+              + (s.int_ext || '—') + '. '
+              + slateEdSpan(s, 'location',
+                  (s.location || s.set_location || 'Location not specified in script'))
+              + ' — ' + (s.time_of_day || '—') + '</span>'
             // Continuity information, and it was being collected and thrown
             // away. A flashback shoots with different costume, hair and
             // makeup, and the scenes usually shoot together — an AD needs to
@@ -8717,6 +9062,19 @@
 
         if (slateBreakdown.slate_run_id && slateSchedule.slate_run_id
             && slateBreakdown.slate_run_id !== slateSchedule.slate_run_id) {
+          return true;
+        }
+
+        // ── A correction made after this schedule was built ──
+        //
+        // The run stamp does not change when somebody fixes a location by
+        // hand: it is the same run of the same script. So the breakdown
+        // carries the time of its last correction, and a schedule carries
+        // the correction it was built from. Both absent on an untouched
+        // production, which is why this is a comparison and not a test for
+        // presence.
+        if (String(slateBreakdown.slate_edited_at || '')
+            !== String(slateSchedule.slate_built_from_edit || '')) {
           return true;
         }
 
