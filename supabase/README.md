@@ -13,8 +13,17 @@ different places and only one of them had a history anyone could read.
 ## What is here
 
     migrations/00000000000000_baseline.sql     the shape as of 30 Dec 2026
+    migrations/20261226000000_credit_ledger.sql
     migrations/20261230164500_drop_unused_subscription_columns.sql
     verify-baseline.sh                         proves the baseline rebuilds
+
+The credit ledger was written on 26 December in a `migrations/` folder at the
+repository root, and this folder was created on 30 December without noticing
+it. Two places to look is how a schema gets lost, which is the thing this
+folder exists to prevent, so they are now one. That file's header also still
+read "NOT YET RUN" four days after it ran — by then the ledger held 82
+entries across 80 accounts — because a migration in a folder nothing reads
+has no moment at which anyone is obliged to look at it again.
 
 The baseline is generated **from** the live database, not written by hand, and
 it carries structure only: no rows, no keys, no customer data. Table and column
