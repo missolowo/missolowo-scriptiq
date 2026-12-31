@@ -39,7 +39,9 @@ exports.handler = async function(event, context) {
       breakdown_title,
       feature,
       kind,
-      context
+      context,
+      quote_consent,
+      quote_credit
     } = JSON.parse(event.body);
 
     // A bug report does not need a star rating. Require something, though —
@@ -93,6 +95,31 @@ exports.handler = async function(event, context) {
         user_id:         sanitizedUserId,               // Verified by Supabase, or null
         breakdown_title: breakdown_title || null,
         feature:         feature         || 'script_breakdown',
+        // ── Consent to be quoted ──
+        //
+        // Captured with the words rather than remembered later. Three
+        // states, and they must stay tellable apart: null is never asked
+        // (every row written before 29 Dec 2026), false is asked and
+        // declined — or withdrawn later — and true is agreed.
+        //
+        // Only ever true when the browser sent an explicit true. A missing
+        // field is not consent, and neither is a truthy string.
+        quote_consent:   quote_consent === true ? true
+                         : (quote_consent === false ? false : null),
+        // The exact line they agreed to appear under, in their words.
+        // Without this somebody still has to guess a role at publishing
+        // time. Only stored alongside a yes — a credit line kept against a
+        // refusal is a quote waiting to be published by accident.
+        // Trimmed BEFORE the truthiness check, not after. "   " is truthy,
+        // so the old order stored an empty string against a yes — and a
+        // consented quote with a blank credit line is a quote attributed to
+        // nobody, which is worse than one with no consent at all because it
+        // looks publishable.
+        quote_credit:    quote_consent === true
+                           && String(quote_credit || '').trim()
+                           ? String(quote_credit).trim().slice(0, 120)
+                           : null,
+        quote_consent_at: quote_consent === true ? new Date().toISOString() : null,
         created_at:      new Date().toISOString()
       });
 

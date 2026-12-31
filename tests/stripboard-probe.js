@@ -187,7 +187,7 @@ console.log('\nThe board itself');
   ok('  ...and a page that STARTS with one still gets its headings',
      /if \(row && row\.sep\) \{[\s\S]{0,600}if \(y \+ 12 > 278\) \{ newPage\(\); header\(\); \}/.test(APP),
      'check() breaks the page without redrawing the table header, so page 6 '
-     + 'of iRANTI\'s board carried no column headings and no key — found by '
+     + 'of SCRIPT E\'s board carried no column headings and no key — found by '
      + 'rendering all five films and noticing the board ran 2,3,4,5,7');
 }
 

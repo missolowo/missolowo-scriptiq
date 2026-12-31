@@ -32,11 +32,11 @@ const build = hs => hs.map(([n, h]) =>
 // The 14 December shapes, with its returns written the way it wrote them.
 const RETURNS_READABLE = [
   [1, 'EXT. DESERT - DAY'], [2, 'EXT. DESERT - DAY'],
-  [3, 'INT. TRANSCORP HILTON - NIGHT - FLASHBACK'],
+  [3, 'INT. HARMATTAN SUITES - NIGHT - FLASHBACK'],
   [4, 'INT. CAR - NIGHT - FLASHBACK'],
   [5, 'BACK TO SCENE:'],
   [6, 'EXT. DESERT - DAY'],
-  [7, 'INT. MYSTICAL TENT BAR - EVENING - FLASHBACK'],
+  [7, 'INT. MOONLIT TENT BAR - EVENING - FLASHBACK'],
   [8, 'BACK TO DESERT SCENE:'],
   [9, 'EXT. DESERT - NIGHT']
 ];
@@ -44,7 +44,7 @@ const RETURNS_READABLE = [
 // The same film with its returns gone: a flashback that never comes back.
 const NO_RETURN = [
   [1, 'EXT. DESERT - DAY'], [2, 'EXT. DESERT - DAY'],
-  [3, 'INT. TRANSCORP HILTON - NIGHT - FLASHBACK'],
+  [3, 'INT. HARMATTAN SUITES - NIGHT - FLASHBACK'],
   [4, 'INT. CAR - NIGHT - FLASHBACK'],
   [5, 'INT. BAR - NIGHT - FLASHBACK'],
   [6, 'INT. OKON HOUSE - DAY - FLASHBACK'],

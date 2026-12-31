@@ -1,0 +1,64 @@
+-- APPLIED 30 December 2026, approved by the Founder in writing.
+--
+-- Verified after: anon and authenticated hold zero UPDATE grants on this
+-- table, one policy remains ("Users can view own data"), and the eleven
+-- SELECT grants the app's single GET depends on are untouched.
+--
+-- ─────────────────────────────────────────────────────────────────────────
+-- THE PAYWALL IS WRITABLE FROM THE BROWSER
+-- ─────────────────────────────────────────────────────────────────────────
+--
+-- Found on 30 December while reviewing the schema. It is not new and nothing
+-- in the 30 December work caused it.
+--
+-- Three facts that only matter together:
+--
+--   1. public.users has an UPDATE policy, "Users can update own data", with
+--      USING (auth.uid() = id) and no WITH CHECK, granted to PUBLIC.
+--
+--   2. The roles anon and authenticated hold UPDATE on EVERY column of that
+--      table — credits_remaining and role included. Postgres row-level
+--      security cannot restrict columns; only GRANT can, and nothing does.
+--
+--   3. breakdown.js reads the paywall straight off that column:
+--          if (user.credits_remaining <= 0) ...
+--
+-- So a signed-in filmmaker can send
+--
+--      PATCH /rest/v1/users?id=eq.<her own id>
+--      { "credits_remaining": 999999 }
+--
+-- against the REST API that the app already uses, authenticated with the
+-- token in her own browser storage, and the server will honour every one of
+-- those runs. The same request can set role to 'admin'.
+--
+-- It needs a free account and the browser's developer tools. Nothing else.
+--
+-- WHY THE FIX IS SAFE
+--
+-- The browser never writes to this table. app.html makes exactly one request
+-- to /rest/v1/users and it is a GET with select=*; every write to a user row
+-- happens in a Netlify function using the service key, which bypasses
+-- row-level security and is unaffected by any of this. So the grant and the
+-- policy are serving nothing, and removing them removes no capability the
+-- product has.
+--
+-- users is the only policy of this shape in the database. Every other write
+-- policy either carries a WITH CHECK or is scoped to the service role —
+-- checked across all eighteen.
+--
+-- WHAT TO DO ABOUT THE PAST
+--
+-- This closes the door. It does not say whether anybody walked through it.
+-- The credit ledger has recorded every movement since 26 December, so a
+-- balance that moved without a matching entry would show there — worth
+-- running before this is applied, because applying it first makes the
+-- evidence harder to read, not easier. Before 26 December there is no record
+-- either way.
+
+revoke update on public.users from anon, authenticated;
+
+-- The policy is then unreachable for those roles, but it is dropped as well
+-- so that nobody reads it later as a statement of intent and re-grants the
+-- column privilege to make it work again.
+drop policy if exists "Users can update own data" on public.users;

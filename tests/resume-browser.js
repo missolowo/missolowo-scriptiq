@@ -13,6 +13,19 @@ catch (e) {
   process.exit(0);
 }
 
+// ── This probe could not fail ──
+// It printed FAIL in seven places, counted none of them, and ended without
+// an exit code. Seven failures and it still reported success, so a sweep
+// across every browser probe read it as green and `node tests/run.js` lists
+// it as a manual check nobody re-reads. Found on 30 December while going
+// back over the batch a second time — the same fault as a fixture that makes
+// a disabled feature look tested, in its purest form.
+let pass = 0, fail = 0;
+const say = (good, msg) => {
+  good ? pass++ : fail++;
+  console.log((good ? '  PASS  ' : '  FAIL  ') + msg);
+};
+
 const ROOT = path.resolve(__dirname, '..');
 const PORT = 8791;
 const TYPES = { '.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.json':'application/json','.png':'image/png' };
@@ -66,14 +79,14 @@ const server = http.createServer((req,res) => {
     // path instead by checking the offer renders at all.
     return typeof window.slateRenderResumeOffer === 'function';
   });
-  console.log(fpOk ? '  PASS  slateRenderResumeOffer is reachable on the page' : '  FAIL  offer function missing');
+  say(fpOk, fpOk ? 'slateRenderResumeOffer is reachable on the page' : 'offer function missing');
 
   const rendered = await page.evaluate(() => {
     window.slateRenderResumeOffer();
     const el = document.getElementById('wsResumeOffer');
     return { shown: el && el.style.display === 'block', text: el ? el.innerText : '' };
   });
-  console.log(rendered.shown ? '  PASS  the offer panel is shown' : '  FAIL  panel not shown');
+  say(rendered.shown, rendered.shown ? 'the offer panel is shown' : 'panel not shown');
   const t = rendered.text;
   const checks = [
     ['names the screenplay', /OWO TI MO/.test(t)],
@@ -83,7 +96,7 @@ const server = http.createServer((req,res) => {
     ['promises no extra credit', /No extra credit/.test(t)],
     ['offers a way to start fresh', /Start a new breakdown instead/.test(t)]
   ];
-  checks.forEach(([n,c]) => console.log((c?'  PASS  ':'  FAIL  ') + n));
+  checks.forEach(([n,c]) => say(c, n));
 
   // Tap size on a real phone viewport.
   const box = await page.evaluate(() => {
@@ -92,7 +105,7 @@ const server = http.createServer((req,res) => {
     const r = b.getBoundingClientRect();
     return { h: Math.round(r.height), w: Math.round(r.width), right: Math.round(r.right) };
   });
-  console.log(box ? ((box.h >= 44 ? '  PASS  ' : '  FAIL  ') + 'continue button is ' + box.h + 'px tall on a 390px screen') : '  FAIL  no button');
+  say(!!box && box.h >= 44, box ? ('continue button is ' + box.h + 'px tall on a 390px screen') : '  FAIL  no button');
   console.log(box && box.right <= 390 ? '  PASS  it fits the screen width' : '  FAIL  button overflows ' + (box && box.right));
 
   // No record -> the panel must disappear, not linger.
@@ -102,18 +115,20 @@ const server = http.createServer((req,res) => {
     const el = document.getElementById('wsResumeOffer');
     return el.style.display === 'none' && el.innerHTML === '';
   });
-  console.log(gone ? '  PASS  nothing to resume -> the panel is removed' : '  FAIL  stale panel left on screen');
+  say(gone, gone ? 'nothing to resume -> the panel is removed' : 'stale panel left on screen');
 
   // A corrupt record must not take the page down.
   const survived = await page.evaluate(() => {
     localStorage.setItem('slate_resume', 'half a record{');
     try { window.slateRenderResumeOffer(); return true; } catch (e) { return 'threw: ' + e.message; }
   });
-  console.log(survived === true ? '  PASS  a corrupt record does not throw' : '  FAIL  ' + survived);
+  say(survived === true, survived === true ? 'a corrupt record does not throw' : String(survived));
 
   await page.waitForTimeout(300);
-  if (errs.length) { console.log('\nPage errors:'); errs.slice(0,6).forEach(e => console.log('  ' + e)); }
-  else console.log('  PASS  no page errors throughout');
+  if (errs.length) { errs.slice(0,6).forEach(e => console.log('    ' + e)); }
+  say(errs.length === 0, errs.length ? (errs.length + ' page error(s)') : 'no page errors throughout');
 
   await browser.close(); server.close();
+  console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
+  process.exit(fail ? 1 : 0);
 })();

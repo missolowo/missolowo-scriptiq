@@ -145,3 +145,21 @@ Budget, Crew Management and anything else built on this data:
 - Add languages by extending `SLATE_HEAD` and `SLATE_NUM`, not by writing a new pattern
 
 **Build it once.**
+
+---
+
+## The database
+
+Eleven tables, row-level security on every one. The shape is written down in
+`supabase/migrations/`, generated from the live database and checked by
+applying it to an empty Postgres:
+
+    ./supabase/verify-baseline.sh
+
+Before 30 December 2026 it was recorded nowhere but in Supabase's own history,
+so there was no second copy to rebuild from and no way to review a schema
+change beside the code that depends on it. `supabase/README.md` says how to add
+one.
+
+The eighteen policies are the part worth reading first. They are what stands
+between one filmmaker's screenplay and another's.

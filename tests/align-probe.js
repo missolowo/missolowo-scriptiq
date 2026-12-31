@@ -81,8 +81,8 @@ const S = (location, int_ext) => ({ location, set: location, int_ext: int_ext ||
 console.log('\nWhat counts as a word worth matching on');
 {
   ok('INT and EXT are not matching words — every heading has one',
-     tokens('INT. MAMA BOLA KITCHEN - DAY').join('|') === 'MAMA|BOLA|KITCHEN|DAY',
-     tokens('INT. MAMA BOLA KITCHEN - DAY').join('|'));
+     tokens('INT. AUNTY NIKE KITCHEN - DAY').join('|') === 'AUNTY|NIKE|KITCHEN|DAY',
+     tokens('INT. AUNTY NIKE KITCHEN - DAY').join('|'));
   ok('nor are THE, A, OF, AT, IN, ON',
      tokens('THE BACK OF THE DANFO').join('|') === 'BACK|DANFO',
      tokens('THE BACK OF THE DANFO').join('|'));
@@ -110,14 +110,14 @@ console.log('\nWhat counts as a word worth matching on');
 console.log('\nHow well one heading answers for one scene');
 {
   ok('the same place, same side of the door, scores highest',
-     score(S('MAMA BOLA KITCHEN', 'INT'), 'INT. MAMA BOLA KITCHEN - DAY') > 1,
-     String(score(S('MAMA BOLA KITCHEN', 'INT'), 'INT. MAMA BOLA KITCHEN - DAY')));
+     score(S('AUNTY NIKE KITCHEN', 'INT'), 'INT. AUNTY NIKE KITCHEN - DAY') > 1,
+     String(score(S('AUNTY NIKE KITCHEN', 'INT'), 'INT. AUNTY NIKE KITCHEN - DAY')));
   ok('the model rewording the slug line still matches',
-     score(S('MAMA BOLA KITCHEN', 'INT'), '12  INT. KITCHEN, MAMA BOLA HOUSE - MORNING') >= 0.6,
-     String(score(S('MAMA BOLA KITCHEN', 'INT'), '12  INT. KITCHEN, MAMA BOLA HOUSE - MORNING')));
+     score(S('AUNTY NIKE KITCHEN', 'INT'), '12  INT. KITCHEN, AUNTY NIKE HOUSE - MORNING') >= 0.6,
+     String(score(S('AUNTY NIKE KITCHEN', 'INT'), '12  INT. KITCHEN, AUNTY NIKE HOUSE - MORNING')));
   ok('a different place scores nothing',
-     score(S('MAMA BOLA KITCHEN', 'INT'), 'EXT. OBALENDE BUS STOP - NIGHT') === 0,
-     String(score(S('MAMA BOLA KITCHEN', 'INT'), 'EXT. OBALENDE BUS STOP - NIGHT')));
+     score(S('AUNTY NIKE KITCHEN', 'INT'), 'EXT. OBALENDE BUS STOP - NIGHT') === 0,
+     String(score(S('AUNTY NIKE KITCHEN', 'INT'), 'EXT. OBALENDE BUS STOP - NIGHT')));
   // The 0.15 for INT/EXT agreeing is a tiebreak between two scenes in the
   // same place. If it were ever enough on its own, every interior in the
   // film would match every other interior.
@@ -125,10 +125,10 @@ console.log('\nHow well one heading answers for one scene');
      score(S('KITCHEN', 'INT'), 'INT. POLICE STATION - DAY') === 0,
      String(score(S('KITCHEN', 'INT'), 'INT. POLICE STATION - DAY')));
   ok('  ...but it does separate the interior from the exterior of one place',
-     score(S('MAMA BOLA HOUSE', 'INT'), 'INT. MAMA BOLA HOUSE - DAY')
-     > score(S('MAMA BOLA HOUSE', 'INT'), 'EXT. MAMA BOLA HOUSE - DAY'),
-     'INT ' + score(S('MAMA BOLA HOUSE', 'INT'), 'INT. MAMA BOLA HOUSE - DAY')
-     + ' vs EXT ' + score(S('MAMA BOLA HOUSE', 'INT'), 'EXT. MAMA BOLA HOUSE - DAY'));
+     score(S('AUNTY NIKE HOUSE', 'INT'), 'INT. AUNTY NIKE HOUSE - DAY')
+     > score(S('AUNTY NIKE HOUSE', 'INT'), 'EXT. AUNTY NIKE HOUSE - DAY'),
+     'INT ' + score(S('AUNTY NIKE HOUSE', 'INT'), 'INT. AUNTY NIKE HOUSE - DAY')
+     + ' vs EXT ' + score(S('AUNTY NIKE HOUSE', 'INT'), 'EXT. AUNTY NIKE HOUSE - DAY'));
   ok('a scene with no location at all scores nothing, rather than throwing',
      score(S(''), 'INT. KITCHEN - DAY') === 0 && score(null, 'INT. KITCHEN - DAY') === 0);
   ok('an empty heading scores nothing',
@@ -215,7 +215,7 @@ console.log('\nWhen the model merges two scenes we read as two');
 // best matches, both go red and the reason is on the screen.
 console.log('\nThe two properties the scene numbers depend on');
 {
-  // A script reuses its locations constantly. MAMA BOLA PARLOUR is scene 4
+  // A script reuses its locations constantly. AUNTY NIKE PARLOUR is scene 4
   // and scene 61. A matcher that searches the whole list for the best score
   // will happily hand scene 4's number to scene 61.
   const heads = ['INT. PARLOUR - DAY', 'EXT. MARKET - DAY', 'INT. CLINIC - DAY',

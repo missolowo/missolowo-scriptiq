@@ -1,12 +1,12 @@
 // Who is one person, who is two, and who is not a person at all.
 //
-// From a real character report sent in by a producer on 16 November:
+// From a real character report:
 //
-//   8  Glory        #24, #40, #43        3
+//   8  Lolade        #24, #40, #43        3
 //   12 Girl Voice   11                   1
-//   13 Paul         13                   1
+//   13 Dare         13                   1
 //   14 All The Guys 14                   1
-//   6  Ben Paul     14, #21, #23 ...     13
+//   6  Tope Dare     14, #21, #23 ...     13
 //
 // Three different faults, needing three different answers.
 //
@@ -14,7 +14,7 @@
 // slateKey caught only in its parenthesised form. MERGED, because a voice
 // credit is unambiguously the same actor.
 //
-// "Paul" (1 scene) beneath "Ben Paul" (13) is almost certainly one man. But
+// "Dare" (1 scene) beneath "Tope Dare" (13) is almost certainly one man. But
 // almost is not enough: merging two performers into one call sheet row with
 // one call time is worse than showing a duplicate. FLAGGED, never merged.
 //
@@ -54,29 +54,28 @@ function line(needle) {
   return APP.slice(s, end + 1);
 }
 
-const SRC = [
-  block('function slateKey'),
-  block('function slateCastKey'),
-  line('var SLATE_GROUP_CAST'),
-  // slateCastReview now also reports names that are NEARLY the same name,
-  // so its new readers have to come into the sandbox with it. Leaving them
-  // out does not fail an assertion — it throws, and a probe that throws
-  // takes all of its assertions with it, so the suite total drops silently
-  // while reporting a single failure. That has now happened three times in
-  // one week to three different probes.
-  line('var SLATE_HONORIFIC_RE'),
-  line('var SLATE_ROLE_SYNONYMS'),
-  block('function slateWithinOneEdit'),
-  block('function slateNamesLookAlike'),
-  block('function slateScenesPhrase'),
-  block('function slateCastReview'),
-  // The review note now also names a cast member who appears in the
-  // background of the same scene, so the sandbox needs that reader too.
-  block('function slateCastInBackground'),
-  block('function slateCastReviewHtml')
-].join('\n');
-const api = new Function(SRC +
-  '; return { key: slateKey, castKey: slateCastKey, review: slateCastReview, html: slateCastReviewHtml, inBackground: slateCastInBackground };')();
+// ── The sandbox builds itself ──
+//
+// This list used to be written out by hand: every helper the cast reader
+// touches, named one at a time. Miss one and the sandbox threw at call time,
+// and a probe that throws takes ALL of its assertions with it — the runner
+// reports one failing probe while the suite total quietly drops. That
+// happened to this probe once this week and to three others besides.
+//
+// Now the roots are named and tests/extract.js works out the rest, reading
+// app.html and following what each function actually references.
+const { sandbox } = require('./extract.js');
+const built = sandbox([
+  'slateKey', 'slateCastKey', 'slateCastReview',
+  'slateCastReviewHtml', 'slateCastInBackground'
+]);
+const api = {
+  key: built.slateKey,
+  castKey: built.slateCastKey,
+  review: built.slateCastReview,
+  html: built.slateCastReviewHtml,
+  inBackground: built.slateCastInBackground
+};
 
 const same = (a, b) => api.castKey(a) === api.castKey(b);
 const ch = (character, total) => ({ character: character, total: total, scenes: [] });
@@ -115,17 +114,17 @@ console.log('\nVoice handling stays OUT of slateKey, which also keys locations')
 // ══════════════════════════════════════════════
 console.log('\nPossible duplicates are reported, never merged');
 {
-  const r = api.review([ch('Bayo', 23), ch('Ben Paul', 13), ch('Paul', 1), ch('Tayo', 4)]);
-  ok('Paul and Ben Paul are flagged',
-     r && r.pairs.some(p => p.shorter === 'Paul' && p.longer === 'Ben Paul'),
+  const r = api.review([ch('Bayo', 23), ch('Tope Dare', 13), ch('Dare', 1), ch('Tayo', 4)]);
+  ok('Dare and Tope Dare are flagged',
+     r && r.pairs.some(p => p.shorter === 'Dare' && p.longer === 'Tope Dare'),
      JSON.stringify(r && r.pairs));
   ok('  ...with both scene counts, so a reader can judge',
      r.pairs[0].shortTotal === 1 && r.pairs[0].longTotal === 13);
   ok('  ...and they are still TWO entries, not merged',
-     !same('Paul', 'Ben Paul'),
+     !same('Dare', 'Tope Dare'),
      'merging two performers into one call row is the worse mistake');
   ok('the wording says we left them alone',
-     /left them as they are/.test(api.html([ch('Ben Paul', 13), ch('Paul', 1)])));
+     /left them as they are/.test(api.html([ch('Tope Dare', 13), ch('Dare', 1)])));
 }
 
 console.log('\nA shorter name that is not a shortening is left alone');
@@ -163,7 +162,7 @@ console.log('\nGroup directions are named, not deleted');
        (api.review([ch(g, 1), ch('Bayo', 9)]) || { groups: [] }).groups.indexOf(g) >= 0);
   });
   ok('a real person is never flagged as a group',
-     api.review([ch('Bayo', 23), ch('Tayo', 4), ch('Glory', 3)]) === null);
+     api.review([ch('Bayo', 23), ch('Tayo', 4), ch('Lolade', 3)]) === null);
 }
 
 // ══════════════════════════════════════════════

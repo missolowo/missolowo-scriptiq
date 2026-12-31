@@ -250,7 +250,7 @@ word — `http_401`, `threw`, or a gate).
 rebuilds every scene from the headings on the page, so a model that times
 out, drops a section or returns nonsense still yields a complete breakdown.
 Measured on all five test screenplays: IRIRI 65/65, LORI NKAN MI 47/47, WHEN
-LOVE FINDS YOU 18/18, THE HILLS BETWEEN US 86/86, iRANTI 115/115.
+LOVE FINDS YOU 18/18, THE HILLS BETWEEN US 86/86, SCRIPT E 115/115.
 
 What it does *not* guarantee is that the page reader found every heading in
 the first place. That is the honest limit of the claim.

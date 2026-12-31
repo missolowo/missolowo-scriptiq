@@ -122,7 +122,10 @@ exports.handler = async function (event) {
     // belonging to someone else simply is not found.
     const { data: production } = await supabase
       .from('productions')
-      .select('production_id, title, status, script_text, script_language, created_at, updated_at')
+      // details comes back here and NOT in the list query above: it is a
+      // whole production's worth of human-entered data, and the sidebar
+      // list would be dragging one per row for nothing.
+      .select('production_id, title, status, script_text, script_language, created_at, updated_at, details')
       .eq('production_id', production_id)
       .eq('user_id', user.id)
       .single();
@@ -186,7 +189,12 @@ exports.handler = async function (event) {
         schedule: scheduleRow ? scheduleRow.schedule_data : null,
         start_date: scheduleRow ? scheduleRow.start_date : null,
         shoot_days: scheduleRow ? scheduleRow.shoot_days : null,
-        call_sheets: callSheets
+        call_sheets: callSheets,
+        // What only a human knows: locations, crew, logistics, cast deals,
+        // call times changed by hand. null when this production has never
+        // been opened since details started being saved — the browser then
+        // falls back to its own copy, and the next edit uploads it.
+        details: production.details || null
       })
     };
 

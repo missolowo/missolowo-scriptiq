@@ -364,5 +364,121 @@ console.log('\nThe story days Report 5 leaves out are named, not hidden');
      'the filter was right; only the silence was wrong');
 }
 
+// ══════════════════════════════════════════════════════════════════
+// STAGE 2 — what has to be carried across a shoot-day gap
+//
+// Stage 1 already prints each scene's costume and makeup side by side, so
+// the comparison WITHIN a day is on screen. What is not on screen is the
+// thing a supervisor actually loses: a detail named in one scene of a story
+// day where the rest of that day shoots weeks later. The white agbada in
+// scene 12 is obvious on the day scene 12 is shot, and invisible on day 9.
+//
+// Everything below is about restraint. This pass is allowed to say where
+// the script said something and where it did not. It is NOT allowed to say
+// two descriptions disagree, because it cannot know — costume is free text
+// per scene and is not tied to a character.
+const { sandbox: __build } = require('./extract.js');
+const carry = __build('slateContinuityCarry').slateContinuityCarry;
+
+const cgroup = (over, scenes) => ({
+  story_day: '3', shoot_days: over, split: over.length > 1, scenes: scenes
+});
+const cscene = (n, costume, makeup) => ({
+  scene_number: n, costume: costume || [], makeup_hair: makeup || []
+});
+
+console.log('\nNothing is carried where nothing has to travel');
+{
+  ok('a story day shot in one go reports nothing',
+     carry(cgroup([4], [cscene('12', ['White agbada']), cscene('13', [])])) === null,
+     'the supervisor is standing there; printing it anyway is how a report '
+     + 'becomes something people skim');
+
+  ok('a split day with nothing described reports nothing',
+     carry(cgroup([2, 9], [cscene('12'), cscene('48')])) === null);
+
+  ok('an item named in every scene of the day is not carried',
+     carry(cgroup([2, 9], [cscene('12', ['White agbada']), cscene('48', ['white agbada'])])) === null,
+     'it is already stated wherever the supervisor looks');
+
+  ok('a single scene cannot be a group', carry(cgroup([2, 9], [cscene('12', ['Agbada'])])) === null);
+  ok('a malformed group is refused rather than throwing', carry(null) === null);
+}
+
+console.log('\nWhat is carried, and where it was named');
+{
+  const c = carry(cgroup([2, 9], [
+    cscene('12', ['White agbada'], ['Bandaged left hand']),
+    cscene('48', []),
+    cscene('51', ['white  AGBADA'])
+  ]));
+  ok('a split day with something to carry reports it', !!c);
+  ok('  ...naming the shoot days it spans', c && c.shoot_days.join(',') === '2,9');
+
+  const agbada = c.items.find(i => /agbada/i.test(i.text));
+  ok('the same item named twice is ONE line', !!agbada && agbada.scenes.length === 2,
+     JSON.stringify(agbada));
+  ok('  ...carrying both scene numbers', agbada && agbada.scenes.join(',') === '12,51');
+  ok('  ...and not the shouty double-spaced copy', agbada && agbada.text === 'White agbada',
+     agbada && agbada.text);
+
+  const hand = c.items.find(i => /bandaged/i.test(i.text));
+  ok('makeup travels too, not only costume', !!hand && hand.field === 'makeup_hair');
+  ok('  ...and says it was named in one scene only', hand && hand.scenes.join(',') === '12',
+     'that is the one most easily lost between shoot days');
+}
+
+console.log('\nIt does not guess that two descriptions mean one thing');
+{
+  const c = carry(cgroup([2, 9], [
+    cscene('12', ['White agbada']),
+    cscene('51', ['White agbada, sleeves rolled'])
+  ]));
+  ok('different words stay different items', c && c.items.length === 2,
+     'deciding these are the same costume is exactly the guess that turns a '
+     + 'continuity report into something nobody reads');
+
+  // Only case and spacing are normalised away.
+  const same = carry(cgroup([2, 9], [cscene('12', ['WHITE   AGBADA']), cscene('51', ['white agbada']), cscene('9', [])]));
+  ok('  ...but the same words in another case are one item', same && same.items.length === 1);
+
+  const fuller = carry(cgroup([2, 9], [
+    cscene('12', ['Agbada']), cscene('51', ['Agbada']), cscene('9', ['agbada']),
+    cscene('7', [])
+  ]));
+  ok('an item in all but one scene is still carried', !!fuller && fuller.items.length === 1);
+}
+
+console.log('\nOnly the two fields that have to match');
+{
+  const c = carry(cgroup([2, 9], [
+    cscene('12', ['White agbada']),
+    Object.assign(cscene('48', []), { props: ['Kitchen knife'], vehicles: ['Danfo'] })
+  ]));
+  ok('props and vehicles are not carried',
+     c && c.items.length === 1 && !/knife|danfo/i.test(JSON.stringify(c.items)),
+     'a kitchen knife in one scene of a story day has no business being in '
+     + 'the next, and listing it teaches people to skim');
+}
+
+console.log('\nThe screen and the paper cannot disagree');
+{
+  ok('the page reads it from slateContinuityCarry',
+     /slateCont\.map\(function \(g\)[\s\S]{0,6000}slateContinuityCarry\(g\)/.test(APP));
+  ok('the PDF reads it from the same function',
+     /slatePdfCont\.forEach[\s\S]{0,200}slateContinuityCarry\(g\)/.test(APP),
+     'two readings of the same thing is how a document and a screen start '
+     + 'telling a filmmaker different stories');
+  ok('neither calls it a conflict, a mismatch or an error',
+     !/slateContinuityCarry[\s\S]{0,2500}(contradict|mismatch|conflict|inconsisten)/i
+       .test(APP.slice(APP.indexOf('function slateContinuityCarry'))),
+     'this pass is allowed to say where the script said something and where '
+     + 'it did not; it is not allowed to say two descriptions disagree');
+  ok('it costs no credit',
+     !/slateContinuityCarry[\s\S]{0,1200}(fetch|slateSave|\/\.netlify\/)/
+       .test(APP.slice(APP.indexOf('function slateContinuityCarry'))),
+     'every value here was read and paid for already');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed\n');
 process.exit(fail ? 1 : 0);

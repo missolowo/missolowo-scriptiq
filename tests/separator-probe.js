@@ -1,13 +1,13 @@
 // A dash with a space on only one side.
 //
-// From a paying filmmaker's script, 28 December:
+// From a real script:
 //
-//     INT. Resort/Bedroom– Night 6
+//     INT. Lodge/Annex– Night 6
 //
 // The split required whitespace on BOTH sides of the dash, so this heading
 // was never split at all. The whole tail stayed in the location, which then
 // read as a place with a time of day and a story day inside it — and the
-// location report carried "Resort/Bedroom– Night 6" as somewhere a unit
+// location report carried "Lodge/Annex– Night 6" as somewhere a unit
 // could be sent.
 //
 // Whitespace on ONE side is now enough. That is the whole guard: a hyphen
@@ -60,13 +60,13 @@ function reads(head, loc, tod) {
 console.log('\nNo space before the dash');
 {
   // The real heading, and the shape of it.
-  reads('INT. Resort/Bedroom– Night 6', 'Resort/Bedroom', 'Night 6');
+  reads('INT. Lodge/Annex– Night 6', 'Lodge/Annex', 'Night 6');
   reads('INT. KITCHEN– DAY', 'KITCHEN', 'DAY');
   reads('EXT. MARKET– MORNING 2', 'MARKET', 'MORNING 2');
   // The time of day keeps the number the script wrote. Deciding that 6 is a
   // story day would be an inference, and the filmmaker never asked for one.
   ok('the number stays with the time, not stripped away',
-     parse('INT. Resort/Bedroom– Night 6').time_of_day === 'Night 6');
+     parse('INT. Lodge/Annex– Night 6').time_of_day === 'Night 6');
 }
 
 console.log('\nNo space after it either');

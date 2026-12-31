@@ -1,10 +1,18 @@
 -- ════════════════════════════════════════════════════════════════════════
 -- 001 — credit_ledger
 --
--- NOT YET RUN. This file is for review by the Senior PM and the Founder.
--- Nothing executes against the production database until the Founder has
--- read this exact SQL and approved it in writing. That is her standing
--- rule and it is the reason this is a file rather than a tool call.
+-- APPLIED 26 December 2026, after the Founder read this SQL and approved it.
+--
+-- This header said "NOT YET RUN" until 30 December, four days after it ran.
+-- The ledger held 82 entries across 80 accounts by then, and anyone reading
+-- the repository would have concluded it did not exist. The file was written
+-- to be approved before it executed — which is the Founder's standing rule
+-- and the reason it is a file rather than a tool call — and nobody came back
+-- to say that it had.
+--
+-- The lesson is in where this file lived rather than in the wording: a
+-- migration in a folder nothing reads has no moment at which anybody is
+-- obliged to look at it again.
 --
 -- WHY THIS EXISTS
 --

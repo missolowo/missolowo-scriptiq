@@ -43,76 +43,26 @@ function line(needle) {
 
 // The real thing, with the helpers it leans on. Extracted by name, so a
 // rename breaks this loudly rather than letting it test a stale copy.
-const SRC = [
-  line("var SLATE_NO_LOCATION_KEY ="),
-  block('function slateCleanSceneNumber'),
-  block('function slateKey'),
-  // Added 16 Nov when the merge started keying cast through its own
-  // function. The harness threw rather than silently testing a stale copy,
-  // which is the whole reason these extract by name.
-  block('function slateCastKey'),
-  block('function slateElementKey'),
-  block('function slateMergeElements'),
-  block('function slateIsPlaceholderLocation'),
-  block('function slateCleanField'),
-  // Needed by slateLocationKey, and missing here until 19 November: every
-  // location in this file was a single word, so the branch that trims
-  // trailing structural words ("MAMA BOLA HOUSE" -> "mamabola") was never
-  // once executed by this harness. It threw the moment a two-word location
-  // appeared.
-  stmt('var SLATE_LOC_STRUCTURAL'),
-  block('function slateLocationKey'),
-  block('function slateBetterLabel'),
-  block('function slateTitleCase'),
-  // What a scene shows when it carries no number of the script's own, and
-  // the two helpers that decide it. Extracted, not restated: a breakdown
-  // whose labels disagree with its own footnote is the bug this prevents.
-  stmt('var SLATE_NO_NUMBER'),
-  // The sequence vocabulary, needed by the merge's check that the page
-  // agrees before a MONTAGE tag survives.
-  stmt('var SLATE_SEQUENCE'),
-  // Needed by the missing-scene check: a (CONT'D) heading is a page
-  // break, not a scene, and warning about one would teach filmmakers to
-  // ignore the warning.
-  stmt('var SLATE_CONTD_RE'),
-  block('function slateSceneNumberOrNull'),
-  block('function slateScriptIsNumbered'),
-  // The heading matcher the merge now uses when the counts disagree.
-  stmt('var SLATE_MATCH_SKIP'),
-  block('function slateSceneMatchTokens'),
-  block('function slateSceneMatchScore'),
-  block('function slateAlignModelScenes'),
-  block('function mergeBreakdownChunks'),
-  // The note that tells a filmmaker a scene is absent. Extracted rather
-  // than restated: a warning whose wording drifts from the code is a
-  // warning nobody can check.
-  block('function slateRestoredNote'),
-  // A slug line broken into its parts, so a scene the model never returned
-  // can still be put on the document from the page alone.
-  stmt('var SLATE_HEAD ='),
-  stmt('var SLATE_NUM  ='),
-  block('function slateParseHeading'),
-  // slateParseHeading calls this for the slash format. A probe that pastes
-  // a function must paste what it calls, or the sandbox throws rather than
-  // failing an assertion.
-  block('function slateReadSlashHeading'),
-  // A heading that reads only "BACK TO SCENE:" names no place, and the
-  // rebuild asks this before it stores one. Pasted here because the rebuild
-  // runs inside the merge, which is what this probe exercises.
-  stmt('var SLATE_BACK_TO_LINE'),
-  block('function slateTransitionPlace'),
-  // The continuity key, normalised at the boundary. The merge is where the
-  // model's answer arrives, so it is the one place that reads it — which is
-  // why this probe needs it and the two serverless functions do not.
-  block('function slateStoryDay')
-].join('\n');
-
+// ── The sandbox builds itself ──
+//
+// This was a hand-written list of everything the merge touches, and its own
+// comments are a history of the same accident: "missing here until 19
+// November", "added 16 Nov when the merge started keying cast through its
+// own function". Each time, the sandbox threw at call time — and a probe
+// that throws takes ALL of its assertions with it. This is the largest
+// probe in the suite, so when it threw, 146 assertions left the total and
+// the runner reported one failing probe.
+//
+// Now only the roots are named. tests/extract.js reads app.html and follows
+// what each one actually references, so a helper added to the merge arrives
+// here by itself.
+const { sandbox } = require('./extract.js');
 const win = {};
-const api = new Function('window', 'console', SRC
-  + '; return { merge: mergeBreakdownChunks, restoredNote: slateRestoredNote };')(
-  win, { warn() {}, error() {}, log() {} });
-const merge = api.merge;
-const slateRestoredNote = api.restoredNote;
+const api = sandbox(
+  ['mergeBreakdownChunks', 'slateRestoredNote'],
+  { globals: { window: win, console: { warn() {}, error() {}, log() {} } } });
+const merge = api.mergeBreakdownChunks;
+const slateRestoredNote = api.slateRestoredNote;
 
 // A section shaped the way the model returns one — scenes carrying their
 // own elements, and NOTHING else. No character_breakdown, no
@@ -617,7 +567,7 @@ console.log('\nA montage tag the page does not support is dropped');
 // Measured on real runs before this was fixed:
 //
 //   THE HILLS BETWEEN US   96 of 110 scenes tagged, 104 shown as another time
-//   iRANTI                 37 of 117 tagged,        111 shown as another time
+//   SCRIPT E                 37 of 117 tagged,        111 shown as another time
 //   a producer's script     8 of 117 tagged,         82 shown as another time
 //
 // An AD reading that is told two thirds of the film needs flashback
@@ -800,7 +750,7 @@ console.log('\nA (CONT\u2019D) heading is a page break, not a missing scene');
 //
 // A scene_type opens a span that runs forward until the next type or a
 // marked return, and with no return in the script, to the end of the
-// film. iRANTI came back with 111 of 117 scenes shown as another time
+// film. SCRIPT E came back with 111 of 117 scenes shown as another time
 // while only 37 carried a sequence type — the rest is span inheritance.
 //
 // Whether that is right turns on one fact: does the model type EVERY
@@ -1048,6 +998,70 @@ console.log('\nThe restored-scene note counts what needs acting on');
   ok('  ...and is not amber when nothing does',
      !/--warn/.test(html([T(12), T(15)])),
      'shouting in warning colour while saying "nothing to check" is the same lie twice');
+}
+
+// ── The second copy of the locations logic ──
+//
+// Reports 2 and 3 are computed once here and stored on the breakdown. When
+// a filmmaker corrects a scene's location, the stored report would go on
+// listing the spelling they just fixed — contradicting the scene card
+// directly above it on the same page.
+//
+// slateRebuildLocations re-derives Report 3 from the scenes. It is a
+// second copy of the grouping in this function, which is a cost; the
+// alternative was surgery on the function 146 assertions stand on, to save
+// twenty lines. So the two are held level here instead: anything the merge
+// produces, the rebuild must reproduce exactly from the same scenes.
+{
+  const { sandbox: __build } = require('./extract.js');
+  const rebuild = __build('slateRebuildLocations').slateRebuildLocations;
+
+  const cases = [
+    ['two spellings of one place', [
+      { scene_index: 1, scene_label: '1', location: 'The Danjumas mansion' },
+      { scene_index: 2, scene_label: '2', location: "The Danjuma's mansion" },
+      { scene_index: 3, scene_label: '3', location: 'Compound gate' }]],
+    ['a scene the script never placed', [
+      { scene_index: 1, scene_label: '1', location: 'Market' },
+      { scene_index: 2, scene_label: '2', location: '' },
+      { scene_index: 3, scene_label: '3', location: '   ' }]],
+    ['one place, many scenes', [
+      { scene_index: 1, scene_label: '1', location: 'Kitchen' },
+      { scene_index: 2, scene_label: '2', location: 'KITCHEN' },
+      { scene_index: 3, scene_label: '3', location: 'kitchen' },
+      { scene_index: 4, scene_label: '4', location: 'Yard' }]],
+    ['word order, which the merge folds', [
+      { scene_index: 1, scene_label: '1', location: 'Bar and Grill' },
+      { scene_index: 2, scene_label: '2', location: 'Grill and Bar' }]],
+    ['nothing placed at all', [
+      { scene_index: 1, scene_label: '1', location: '' },
+      { scene_index: 2, scene_label: '2', location: '' }]]
+  ];
+
+  for (const [label, scenes] of cases) {
+    const viaMerge = merge([{ scenes: JSON.parse(JSON.stringify(scenes)) }]);
+    const holder = { scenes: JSON.parse(JSON.stringify(viaMerge.scenes)) };
+    rebuild(holder);
+    ok('rebuild matches the merge \u2014 ' + label,
+       JSON.stringify(holder.outline_schedule)
+         === JSON.stringify(viaMerge.outline_schedule),
+       'merge:   ' + JSON.stringify(viaMerge.outline_schedule)
+       + '\n         rebuild: ' + JSON.stringify(holder.outline_schedule));
+  }
+
+  // And the thing it exists to do.
+  const scenes = [
+    { scene_index: 1, scene_label: '1', location: 'The Danjumas mansion' },
+    { scene_index: 2, scene_label: '2', location: "The Danjuma's mansion" }
+  ];
+  const bd = merge([{ scenes: JSON.parse(JSON.stringify(scenes)) }]);
+  ok('two spellings start as two locations', bd.outline_schedule.length === 2,
+     JSON.stringify(bd.outline_schedule.map(l => l.set_location)));
+  bd.scenes[1].location = 'The Danjumas mansion';
+  rebuild(bd);
+  ok('  ...and become one once the spelling is corrected',
+     bd.outline_schedule.length === 1 && bd.outline_schedule[0].total === 2,
+     JSON.stringify(bd.outline_schedule));
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed\n');

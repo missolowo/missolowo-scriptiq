@@ -542,7 +542,13 @@ a { color: inherit; }
   grid-template-columns: 1fr;
 }
 @media (min-width: 820px) {
-  .quotes { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  /* Two columns, fixed, not auto-fit. With three quotes auto-fit gave a
+     neat row of three; the fourth turned that into 3 + 1, and a lone card
+     under a full row reads as something that failed to load rather than as
+     the last word. Two by two is balanced at every width above 820px, and
+     the cards get ~460px instead of 288px, which the longer quotes need.
+     Revisit when there are five. */
+  .quotes { grid-template-columns: repeat(2, 1fr); }
 }
 .quote__card {
   background: var(--ink-2);
@@ -975,6 +981,31 @@ a { color: inherit; }
   .hero__video { display: none; }
   /* Durations already zeroed by tokens.css. */
 }
+
+/* ── A tap is not a click ──
+   Measured at 375px: Sign in came out 64 x 19, the signup button 107 x 40,
+   and the footer links 16px tall — X, at 10 x 16, being the smallest thing
+   on the site. Apple asks 44 x 44 and Google 48 x 48.
+
+   Sign in is the one that matters. Most people arriving here already have an
+   account, or are about to, and this is the whole job of the page; a
+   19px-tall target for it is a funnel with a narrow door. The signup button
+   sits beside it and should not be the easier of the two to hit by accident.
+
+   Expanded with padding, which these can take: they are inline links in a
+   header and a footer with space around them, not words inside a sentence.
+   Nothing here is positioned against a neighbour closely enough to swallow
+   its taps — the footer links wrap in a list, and the two header controls sit
+   at opposite ends of a flex row.
+
+   The logo links and the back links on the inner pages are left as they are:
+   nobody needs to hit a wordmark, and a back link has the browser's own
+   gesture behind it. */
+@media (pointer: coarse) {
+  .nav__signin { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 10px; }
+  .btn--compact { min-height: 44px; }
+  .foot__social a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 8px; }
+}
 </style>
 </head>
 
@@ -1249,9 +1280,32 @@ a { color: inherit; }
            about the idea than about using it, so it closes rather than opens.
 
            All three are published with the filmmakers' permission to use
-           their names, confirmed by the founder. The words are theirs;
-           edits were grammar only. Do not alter a quote without asking
-           the person who said it. -->
+           their names and roles. Elizabeth asked each of them directly and
+           each agreed, verbally, around the time the quotes were given
+           (October 2026). Recorded here with the date and the channel on
+           purpose: an earlier version of this note said only "confirmed by
+           the founder", and four months later that was thin enough to send
+           somebody back to re-ask people who had already said yes.
+
+           Saheed's was added 29 Dec 2026, from the same October round and
+           with the same verbal permission. Grammar and punctuation only:
+           "well needed organised platform" and the spaced full stops were
+           tidied, nothing else. His is placed third rather than first
+           because it is the one that rewards a reader who has already
+           decided to care — breakdown fatigue affecting the physical work
+           is a thing only somebody who has done the job would say.
+
+           Ayomide works as both Script Supervisor and Assistant Director;
+           Assistant Director here is correct and deliberate, not a mismatch
+           with the role on his Slate account.
+
+           The words are theirs. Ayomide's and Olatayo's are grammar edits
+           only. Samuel's "the rest is a joke from what I have faced" was
+           rendered as "the rest is easy compared to what I have faced
+           before" — the same meaning in Nigerian English, but a rewrite
+           rather than a grammar fix, so it is written down here.
+
+           Do not alter a quote without asking the person who said it. -->
       <div class="quotes">
         <figure class="quote__card">
           <blockquote class="quote__text">
@@ -1276,6 +1330,20 @@ a { color: inherit; }
           <figcaption class="quote__attrib">
             <p class="quote__who">Samuel Odogboro</p>
             <p class="quote__role">Production Manager</p>
+          </figcaption>
+        </figure>
+
+        <figure class="quote__card">
+          <blockquote class="quote__text">
+            This is fantastic &mdash; a well-needed, organised platform to ease
+            all technical filmmakers&rsquo; stress from breakdown before the
+            physical work, because sometimes breakdown causes a fatigue that
+            affects the physical work. This is a great innovation by our own.
+            Take your flower.
+          </blockquote>
+          <figcaption class="quote__attrib">
+            <p class="quote__who">Saheed Akande</p>
+            <p class="quote__role">Production Designer</p>
           </figcaption>
         </figure>
 
@@ -1582,7 +1650,32 @@ a { color: inherit; }
    a looker into a user. */
 document.addEventListener('click', function (e) {
   var s = e.target.closest('[data-sample]');
-  if (s) siqTrack('sample_open', { document_type: s.getAttribute('data-sample') });
+  if (!s) return;
+  var kind = s.getAttribute('data-sample');
+
+  /* GA4 still, because Duet needs it for channel attribution. */
+  siqTrack('sample_open', { document_type: kind });
+
+  /* And our own record, because GA4 is not one we can rely on. Measured on
+     29 December: GA4 reported 2 monthly active users where the database
+     showed 15. The sample documents look like the strongest thing on this
+     page — signups that start a breakdown went from 58% to 88% after they
+     were published — and until now there was no record of anyone opening
+     one that we could trust.
+
+     sendBeacon, not fetch: the browser is about to navigate to a PDF, and
+     a fetch can be cancelled by that navigation. A beacon is handed to the
+     browser to deliver afterwards and survives the page going away. If it
+     is unavailable, nothing is sent and the PDF still opens — counting a
+     read is never worth delaying one. */
+  try {
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon('/.netlify/functions/event', new Blob([JSON.stringify({
+        name: 'sample_opened',
+        document_type: kind
+      })], { type: 'application/json' }));
+    }
+  } catch (err) { /* never block the link */ }
 });
 
 document.addEventListener('click', function (e) {

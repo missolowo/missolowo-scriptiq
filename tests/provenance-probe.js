@@ -45,6 +45,9 @@ let pass = 0, fail = 0;
 const ok = (n, c, x) => c ? (pass++, console.log('  PASS  ' + n))
                           : (fail++, console.log('  FAIL  ' + n + (x ? '  -> ' + x : '')));
 
+// Still used for reading a function's SOURCE, which is a different job from
+// running it: a few assertions below are about what the text does and does not
+// contain.
 function block(src, needle) {
   const s = src.indexOf(needle);
   if (s < 0) { console.error('NOT FOUND: ' + needle); process.exit(1); }
@@ -56,11 +59,23 @@ function block(src, needle) {
   return src.slice(s, end);
 }
 
-const api = new Function(
-  block(APP, 'function slateRunStamp') + '\n'
-  + block(APP, 'function slateAdoptRunStamp') + '\n'
-  + '; return { stamp: slateRunStamp, adopt: slateAdoptRunStamp };')();
-const { stamp, adopt } = api;
+// ── Built from the code, not from a hand-written list ──
+//
+// This probe used to slice two function bodies out of app.html by brace
+// matching and eval them together. That works exactly until one of them
+// starts calling a third function: slateAdoptRunStamp gained a call to
+// slateNormaliseSets and the whole probe stopped running — 43 assertions
+// reported as zero, which reads as a crash and not as a gap.
+//
+// It is the fifth time this week a hand-written dependency list has done
+// that, and tests/extract.js exists precisely to end it: it indexes every
+// slate* declaration in app.html, resolves what a function actually
+// references, and builds a sandbox containing exactly that. A dependency
+// added tomorrow comes along for free.
+const { sandbox } = require('./extract.js');
+const env = sandbox(['slateRunStamp', 'slateAdoptRunStamp']);
+const stamp = env.slateRunStamp;
+const adopt = env.slateAdoptRunStamp;
 
 // ══════════════════════════════════════════════════
 console.log('\nA stamp a person can compare by eye');

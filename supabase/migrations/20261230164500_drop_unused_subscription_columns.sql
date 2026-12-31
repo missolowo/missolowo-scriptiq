@@ -1,0 +1,47 @@
+-- Two columns on public.users that nothing ever read.
+--
+--   subscription_plan   text default 'free'
+--   subscription_status text default 'inactive'
+--
+-- CORRECTION, 31 December. The sentence that stood here read "No function,
+-- no page, no policy, no view and no index referenced either one." The part
+-- about functions was FALSE, and it broke signups for fourteen hours.
+--
+-- handle_new_user_signup() — the trigger that runs on auth.users for every
+-- signup — named both columns in its INSERT. A filmmaker trying to create an
+-- account at 16:30 the same afternoon got "Database error saving new user",
+-- tried eight times in a quarter of an hour, and gave up. Repaired in
+-- 20261231062400_repair_signup_trigger.sql.
+--
+-- I had grepped the repository. A trigger function does not live in the
+-- repository; it lives in the database. "Nothing in the repo references it"
+-- is not "nothing references it", and the one place I did not look was the
+-- one that mattered.
+--
+-- No page, no policy, no view and no index referenced either one. They were
+-- added for a subscription model that does not exist: Slate sells credits,
+-- and the breakdown is the paywall.
+--
+-- State immediately before this ran, recorded because a dropped column does
+-- not come back:
+--
+--   free / inactive   78 accounts   (3 of them paying customers)
+--   pro  / active      2 accounts   (0 paying)
+--
+-- Both 'pro' rows were Elizabeth's own accounts, one admin and one marked
+-- paid. Nobody outside was carrying a plan flag they had not paid for, and
+-- since nothing read the columns the flag granted nothing in any case. Worth
+-- checking before dropping rather than after: had a stranger been sitting on
+-- 'pro', the question would have been how, not whether to tidy up.
+--
+-- Dropped rather than left alone because a column named subscription_plan is
+-- a standing invitation to read it. The next person adding billing would
+-- reasonably assume it means something, and it means nothing.
+--
+-- Already applied to the live database on 30 December 2026. It is recorded
+-- here so the history is visible next to the code, and written with
+-- "if exists" so that it is a harmless no-op against a database built fresh
+-- from the baseline, where these columns never existed.
+
+alter table public.users drop column if exists subscription_plan;
+alter table public.users drop column if exists subscription_status;

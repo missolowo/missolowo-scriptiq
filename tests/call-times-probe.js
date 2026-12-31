@@ -29,17 +29,41 @@ function block(decl) {
 // slateProductionDetails stands in for the real one; localStorage and
 // slateDetailsKey are stubbed because what is under test is the override
 // logic, not the browser.
-const sandbox = new Function(
-  'var slateProductionDetails = { cast_call_overrides: {} };\n'
-  + 'var saves = 0;\n'
-  + 'function slateDetailsKey() { return "k"; }\n'
-  + 'var localStorage = { setItem: function () { saves++; } };\n'
-  + block('function slateCallOverrideKey') + '\n'
-  + block('function slateApplyCallOverrides') + '\n'
-  + block('function slateSetCallOverride') + '\n'
-  + 'return { key: slateCallOverrideKey, apply: slateApplyCallOverrides,'
-  + ' set: slateSetCallOverride, pd: function () { return slateProductionDetails; },'
-  + ' saves: function () { return saves; } };')();
+// The sandbox builds itself — see tests/extract.js. This probe threw once
+// already, when slateSetCallOverride stopped writing to localStorage
+// directly and started going through slatePersistDetails: the hand-written
+// list below did not know, and a probe that throws takes all of its
+// assertions with it.
+//
+// The stand-ins stay: this is about what an AD's edit does to the override
+// record, not about storage, and counting saves is how the probe knows the
+// write happened at all.
+const { sandbox: build } = require('./extract.js');
+
+// Stand-ins handed in as globals, so this file keeps the references and can
+// read what the code under test did to them. This is about what an AD's
+// edit does to the override record, not about storage; counting setItem is
+// how the probe knows the write happened at all.
+const details = { cast_call_overrides: {} };
+let saves = 0;
+const store = {
+  setItem() { saves++; },
+  getItem() { return null; },
+  removeItem() {}
+};
+const sandbox = build(
+  ['slateCallOverrideKey', 'slateApplyCallOverrides', 'slateSetCallOverride'],
+  { globals: {
+      slateProductionDetails: details,
+      localStorage: store,
+      window: { slateProductionId: 'prod-A' },
+      slateDetailsKey: () => 'k'
+    } });
+sandbox.key = sandbox.slateCallOverrideKey;
+sandbox.apply = sandbox.slateApplyCallOverrides;
+sandbox.set = sandbox.slateSetCallOverride;
+sandbox.pd = () => details;
+sandbox.saves = () => saves;
 
 const { key, apply, set, pd } = sandbox;
 
@@ -163,10 +187,21 @@ console.log('\nThe screen and the paper cannot disagree');
 
 console.log('\nSaved as they are typed, not on a button');
 {
+  // This used to look for localStorage.setItem(slateDetailsKey()) inside
+  // slateSetCallOverride itself. The write now goes through
+  // slatePersistDetails, which also uploads it — so the assertion follows
+  // both links of the chain rather than one call site, and checks the part
+  // that actually matters: the local write happens FIRST and synchronously,
+  // before anything touches the network.
   ok('every change is written straight to storage',
-     /slateSetCallOverride[\s\S]{0,900}localStorage\.setItem\(slateDetailsKey\(\)/.test(APP),
+     /slateSetCallOverride[\s\S]{0,900}slatePersistDetails\(/.test(APP),
      'an AD adjusting call times at eleven at night closes the tab, and a '
      + 'Save they did not press is six times they have to do again');
+  ok('  ...and that write is local, synchronous, and before the upload',
+     /function slatePersistDetails[\s\S]{0,300}localStorage\.setItem\(slateDetailsKey\(\)[\s\S]{0,600}slateSaveDetails/.test(APP),
+     'a network call cannot promise what a synchronous local write can: if '
+     + 'the upload is what saves, a closed tab on a bad connection loses '
+     + 'the evening');
   ok('  ...on change, not on every keystroke',
      /addEventListener\('change', function \(ev\) \{[\s\S]{0,400}cs-time/.test(APP),
      '"0", "06", "06:" and "06:3" are all written on the way to 06:30, '

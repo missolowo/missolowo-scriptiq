@@ -208,6 +208,100 @@ function ok(label, cond, detail) {
        acc.callsheets === null || acc.callsheets.accent === null,
        JSON.stringify(acc.callsheets));
 
+    // ── Scheduling and Call Sheets are steps, not destinations ──
+    //
+    // Both point at #home, because both are built INSIDE the Workspace. The
+    // highlight moved and the page did not, so clicking Scheduling showed the
+    // same upload box and left the filmmaker unable to tell whether the
+    // feature was broken or simply somewhere they had not found.
+    //
+    // Clicked through the DOM rather than with a real click: on a phone the
+    // sidebar is a drawer behind the hamburger and a viewport click times out.
+    const clickNav = label => page.evaluate(l => {
+      const a = [...document.querySelectorAll('.nav-item')]
+        .find(x => x.textContent.trim().toLowerCase().startsWith(l));
+      if (a) a.click();
+      const n = document.getElementById('wsNavNote');
+      return { active: (document.querySelector('.nav-item.active') || {}).textContent?.trim(),
+               note: n && n.style.display !== 'none' ? n.textContent : null };
+    }, label);
+
+    const sch = await clickNav('scheduling');
+    ok('Scheduling lights Scheduling, not Home', /scheduling/i.test(sch.active || ''), sch.active);
+    ok('  ...and says what has to happen first', !!sch.note && /breakdown/i.test(sch.note),
+       JSON.stringify(sch.note));
+
+    const cs = await clickNav('call sheets');
+    ok('Call Sheets names the step before it', !!cs.note && /schedule/i.test(cs.note),
+       JSON.stringify(cs.note));
+    ok('  ...which is a different answer from Scheduling\'s', cs.note !== sch.note);
+
+    const home = await clickNav('home');
+    ok('the note clears when you go elsewhere', home.note === null, JSON.stringify(home.note));
+
+    // When the section DOES exist, it should take you there rather than
+    // explain itself. Filled directly: generating a real schedule needs a
+    // credit and a model.
+    const reached = await page.evaluate(() => {
+      const r = document.getElementById('wsResults');
+      r.style.display = 'block';
+      r.innerHTML = '<div style="height:1400px"></div>'
+                  + '<div id="wsScheduleOut">A schedule</div>';
+      const a = [...document.querySelectorAll('.nav-item')]
+        .find(x => x.textContent.trim().toLowerCase().startsWith('scheduling'));
+      a.click();
+      const n = document.getElementById('wsNavNote');
+      return { note: n && n.style.display !== 'none' ? n.textContent : null,
+               hasDest: !!document.getElementById('wsScheduleOut') };
+    });
+    ok('with a schedule on the page it goes there instead of explaining',
+       reached.hasDest && reached.note === null, JSON.stringify(reached));
+
+    // Indented, so the sidebar reads as one destination with stages under it.
+    const indent = await page.evaluate(() => {
+      const pad = l => {
+        const a = [...document.querySelectorAll('.nav-item')]
+          .find(x => x.textContent.trim().toLowerCase().startsWith(l));
+        return a ? parseFloat(getComputedStyle(a).paddingLeft) : null;
+      };
+      return { home: pad('home'), sch: pad('scheduling'), cs: pad('call sheets') };
+    });
+    ok('the steps sit in from the destinations',
+       indent.sch > indent.home && indent.cs > indent.home, JSON.stringify(indent));
+
+    // ── The three that used to be dead ──
+    //
+    // Roadmap, Settings and Help pointed at views that were never built.
+    // The handler bails before preventDefault() when the view is missing,
+    // so clicking them did nothing at all — not even the highlight moved.
+    // The markup probe guards the wiring; this guards the behaviour, which
+    // is the half that renders perfectly and does nothing.
+    for (const [label, want] of [['Help','help'], ['Roadmap','roadmap'], ['Settings','settings']]) {
+      const got = await page.evaluate(l => {
+        const a = [...document.querySelectorAll('.nav-item')]
+          .find(x => x.textContent.trim().replace(/\s+/g,' ') === l);
+        a.click();
+        const v = [...document.querySelectorAll('[data-view]')]
+          .find(x => x.classList.contains('active'));
+        return { view: v && v.dataset.view,
+                 cards: v ? v.querySelectorAll('.sv-card').length : 0,
+                 text: v ? v.innerText.replace(/\s+/g,' ').trim().length : 0 };
+      }, label);
+      ok(label + ' actually goes to its own view', got.view === want,
+         'landed on ' + got.view);
+      ok('  ...with something on it', got.cards >= 3 && got.text > 200,
+         JSON.stringify(got));
+    }
+
+    // Settings reads the stored account. Signed out it must say so rather
+    // than showing an empty panel or a stale name.
+    const acct = await page.evaluate(() => {
+      const e = document.getElementById('setAccount');
+      return e ? e.innerText.replace(/\s+/g,' ').trim() : null;
+    });
+    ok('Settings says plainly when nobody is signed in',
+       /not signed in/i.test(acct || ''), JSON.stringify(acct));
+
     await page.close();
   }
 
