@@ -7451,7 +7451,7 @@
         // A schedule built before this correction is now wrong about it.
         // slateScheduleOutOfDate() reads this stamp, the export refuses,
         // and the filmmaker is told to rebuild — which costs no credit.
-        slateBreakdown.slate_edited_at = new Date().toISOString();
+        slateStampEdit(slateBreakdown);
 
         slateEditCount++;
         slatePersistBreakdownEdit();
@@ -7539,6 +7539,38 @@
           });
           input.addEventListener('blur', function () { finish(true); });
         });
+      }
+
+      // ── An edit stamp that survives being closed and reopened ──
+      //
+      // save.js writes a breakdown with an EXPLICIT column list — title,
+      // scenes, character_breakdown, outline_schedule, production_elements,
+      // total_scenes. A top-level slate_edited_at is not in that list and
+      // there is no column for it, so it was thrown away on every save.
+      //
+      // Schedules are stored differently: schedule_data holds the whole
+      // payload, so the schedule's slate_built_from_edit DID survive. That
+      // asymmetry is what made it dangerous. Reopen a production and the
+      // breakdown says "never corrected" while the schedule says "built from
+      // a correction at 14:00" — so the export guard refuses a schedule that
+      // is perfectly current, and tells a filmmaker to rebuild something
+      // that does not need rebuilding.
+      //
+      // A false accusation, which is the one thing the Script Health Check
+      // was built never to make.
+      //
+      // production_elements is a jsonb column stored whole, and it already
+      // carries the run stamp that slateAdoptRunStamp reads back. The edit
+      // stamp is the same kind of fact about the same breakdown, so it rides
+      // in the same place and needs no new column and no migration.
+      function slateStampEdit(bd) {
+        if (!bd) return;
+        var at = new Date().toISOString();
+        bd.slate_edited_at = at;
+        if (!bd.production_elements || typeof bd.production_elements !== 'object') {
+          bd.production_elements = {};
+        }
+        bd.production_elements.slate_edit = { at: at };
       }
 
       // ── Renaming a character, which is not a field edit ──
@@ -7657,7 +7689,7 @@
           });
         }
 
-        slateBreakdown.slate_edited_at = new Date().toISOString();
+        slateStampEdit(slateBreakdown);
         slateEditCount++;
         slatePersistBreakdownEdit();
         return true;
@@ -8647,6 +8679,11 @@
         bd.slate_run_id = (run && run.id) ? String(run.id) : '';
         bd.slate_run_at = (run && run.at) ? String(run.at) : '';
         bd.slate_fingerprint = (run && run.fingerprint) ? String(run.fingerprint) : '';
+        // Read the edit stamp back out of the same jsonb that carried it
+        // through the save, so a reopened breakdown remembers that it was
+        // corrected and the export guard has something true to compare.
+        var edit = (bd.production_elements && bd.production_elements.slate_edit) || null;
+        bd.slate_edited_at = (edit && edit.at) ? String(edit.at) : '';
         return slateNormaliseSets(bd);
       }
 

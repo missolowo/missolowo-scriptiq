@@ -259,6 +259,89 @@ const CHECK = `
        'listed ' + before + ' locations, then ' + after);
   }
 
+  console.log('\nA correction survives being closed and reopened');
+  {
+    // THE GAP EVERY OTHER PROBE HAS.
+    //
+    // They capture the payload the browser sends and assert on that. Nothing
+    // asserted on what save.js actually STORES, and the two differ: a
+    // breakdown is written with an explicit column list, so any top-level
+    // field not in that list is thrown away.
+    //
+    // slate_edited_at was one of those fields. Schedules are stored the other
+    // way — schedule_data holds the whole payload — so the schedule's
+    // slate_built_from_edit survived while the breakdown's edit stamp did
+    // not. Reopen a production and the breakdown says "never corrected"
+    // while the schedule says "built from a correction": the export guard
+    // then refuses a schedule that is perfectly current.
+    //
+    // This walks the real round trip — correct, keep only the columns
+    // save.js keeps, hand it back through slateAdoptRunStamp the way load.js
+    // does — and asks whether the guard still tells the truth.
+    const page5 = await b.newPage({ viewport: { width: 1280, height: 1000 } });
+    await page5.route('**', r => r.request().url().startsWith(O) ? r.continue() : r.abort());
+    await page5.goto(O + '/app.html');
+    await page5.waitForTimeout(600);
+
+    const out = await page5.evaluate(`(async () => {
+      const saved = [];
+      window.slateFetch = function (u, init) {
+        try { saved.push(JSON.parse((init && init.body) || '{}')); } catch (e) {}
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      };
+      ${FIXTURE}
+      window.slateProductionId = '11111111-2222-3333-4444-555555555555';
+      await new Promise(r => setTimeout(r, 200));
+
+      ${correct(1, 'location', 'Kano house')}
+      await new Promise(r => setTimeout(r, 1400));
+
+      const sent = saved.filter(s => s.kind === 'breakdown').pop().payload;
+
+      // Exactly the columns save.js upserts, and nothing else. Spelled out
+      // rather than copied from the handler on purpose: if somebody changes
+      // that list, this fixture should go stale loudly.
+      const stored = {
+        title: sent.title,
+        scenes: sent.scenes,
+        character_breakdown: sent.character_breakdown || [],
+        outline_schedule: sent.outline_schedule || [],
+        production_elements: sent.production_elements || {},
+        total_scenes: (sent.scenes || []).length
+      };
+
+      // load.js hands that row back and the client adopts it.
+      const reopened = window.slateAdoptRunStamp(JSON.parse(JSON.stringify(stored)));
+
+      return {
+        sentStamp: sent.slate_edited_at || '',
+        survived: reopened.slate_edited_at || '',
+        correctionSurvived: (reopened.scenes || [])
+          .filter(s => s.scene_index === 1).map(s => s.location)[0] || '',
+        inElements: !!(reopened.production_elements
+                       && reopened.production_elements.slate_edit)
+      };
+    })()`);
+
+    ok('the correction itself survives the round trip',
+       out.correctionSurvived === 'Kano house',
+       'got ' + JSON.stringify(out.correctionSurvived));
+
+    ok('  ...and so does the fact that it WAS corrected',
+       out.survived !== '' && out.survived === out.sentStamp,
+       'sent ' + JSON.stringify(out.sentStamp) + ', came back '
+       + JSON.stringify(out.survived) + ' — without this the reopened '
+       + 'breakdown says "never corrected" while the schedule says it was, '
+       + 'and the export guard refuses a schedule that is perfectly current');
+
+    ok('  ...carried in production_elements, which save.js does keep',
+       out.inElements,
+       'a top-level field is dropped by the explicit column list; this is '
+       + 'the one jsonb that is stored whole and already holds the run stamp');
+
+    await page5.close();
+  }
+
   console.log('\nRenaming a character, and merging two who were always one');
   {
     const page4 = await b.newPage({ viewport: { width: 1280, height: 1000 } });
