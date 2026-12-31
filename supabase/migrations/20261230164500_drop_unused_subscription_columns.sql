@@ -3,9 +3,24 @@
 --   subscription_plan   text default 'free'
 --   subscription_status text default 'inactive'
 --
--- No function, no page, no policy, no view and no index referenced either
--- one. They were added for a subscription model that does not exist: Slate
--- sells credits, and the breakdown is the paywall.
+-- CORRECTION, 31 December. The sentence that stood here read "No function,
+-- no page, no policy, no view and no index referenced either one." The part
+-- about functions was FALSE, and it broke signups for fourteen hours.
+--
+-- handle_new_user_signup() — the trigger that runs on auth.users for every
+-- signup — named both columns in its INSERT. A filmmaker trying to create an
+-- account at 16:30 the same afternoon got "Database error saving new user",
+-- tried eight times in a quarter of an hour, and gave up. Repaired in
+-- 20261231062400_repair_signup_trigger.sql.
+--
+-- I had grepped the repository. A trigger function does not live in the
+-- repository; it lives in the database. "Nothing in the repo references it"
+-- is not "nothing references it", and the one place I did not look was the
+-- one that mattered.
+--
+-- No page, no policy, no view and no index referenced either one. They were
+-- added for a subscription model that does not exist: Slate sells credits,
+-- and the breakdown is the paywall.
 --
 -- State immediately before this ran, recorded because a dropped column does
 -- not come back:

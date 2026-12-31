@@ -55,6 +55,35 @@ Supabase supplies the `auth` schema; a bare Postgres does not. The verify
 script stands one in so the policies can parse and bind. That stub is
 deliberately not part of the migration.
 
+## Before dropping a column, ask the database
+
+A grep of this repository cannot see a trigger. On 30 December two unused
+columns were dropped from `users` after checking the code, the views, the
+policies and the indexes — and the signup trigger named both of them. Signups
+failed for fourteen hours, and a filmmaker trying to create an account tried
+eight times and gave up.
+
+The check takes one query. Run it before any `drop column`, and read the
+result rather than the repository:
+
+```sql
+select n.nspname, p.proname, pg_get_functiondef(p.oid)
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname in ('public','auth')
+  and pg_get_functiondef(p.oid) ilike '%<the_column_name>%';
+```
+
+Then the same for triggers, which is how a function gets run without anything
+calling it by name:
+
+```sql
+select t.tgname, c.relname, p.proname
+from pg_trigger t
+join pg_class c on c.oid = t.tgrelid
+join pg_proc p on p.oid = t.tgfoid
+where not t.tgisinternal;
+```
+
 ## Adding a change
 
 1. Write the migration as `supabase/migrations/<UTC timestamp>_<name>.sql`,
